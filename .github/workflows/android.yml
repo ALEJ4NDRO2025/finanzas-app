@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
     paths: ['android/**', '.github/workflows/android.yml']
+  pull_request: # compila para probar, sin publicar
+    paths: ['android/**', '.github/workflows/android.yml']
   workflow_dispatch:
 
 permissions:
@@ -50,6 +52,7 @@ jobs:
       # Enlace fijo para descargar desde el celular:
       # https://github.com/ALEJ4NDRO2025/finanzas-app/releases/latest/download/mis-finanzas.apk
       - name: Publicar versión
+        if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-v${{ github.run_number }}
