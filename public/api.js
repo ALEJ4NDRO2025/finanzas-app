@@ -163,7 +163,7 @@ const Api = (() => {
       form,
       h('div', { class: 'auth-links' },
         mode === 'login' ? h('button', { class: 'btn-ghost', onclick: () => authScreen('recover') }, 'Olvidé mi contraseña') : null,
-        h('button', { class: 'btn-ghost', onclick: () => authScreen(isReg || isRec ? 'login' : 'register') }, isReg || isRec ? 'Volver a entrar' : 'Crear una cuenta nueva')))));
+        document.documentElement.dataset.registro === 'cerrado' && !isReg && !isRec ? null : h('button', { class: 'btn-ghost', onclick: () => authScreen(isReg || isRec ? 'login' : 'register') }, isReg || isRec ? 'Volver a entrar' : 'Crear una cuenta nueva')))));
     Motion.auth(root.querySelector('.auth'));
     (isReg ? name : email).focus();
   }

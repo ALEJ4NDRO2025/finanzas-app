@@ -94,7 +94,9 @@ function newRecoveryCode(userId) {
   return raw.match(/.{5}/g).join('-');
 }
 
-router.post('/register', registerLimiter, validate({
+const registrationOpen = (req, res, next) => next(config.registrationClosed ? new ApiError(403, 'El registro de cuentas nuevas está cerrado') : undefined);
+
+router.post('/register', registerLimiter, registrationOpen, validate({
   body: z.object({ name: z.string().trim().min(2).max(60), email, password }).strict(),
 }), async (req, res) => {
   const { name, email: mail, password: pass } = req.valid.body;

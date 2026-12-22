@@ -386,3 +386,34 @@ describe('Finanzas', () => {
     assert.equal((await c.agent.get('/api/auth/me')).status, 401);
   });
 });
+
+describe('Administración', () => {
+  const db = require('../src/db');
+  const del = require('../src/admin-delete');
+  const add = (mail) => {
+    const id = Number(db.prepare("INSERT INTO users (email, name, password_hash) VALUES (?, 'T', 'h')").run(mail).lastInsertRowid);
+    db.prepare("INSERT INTO transactions (user_id, type, amount, category, date) VALUES (?, 'gasto', 1, 'c', '2026-01-01')").run(id);
+    return id;
+  };
+  const txs = (id) => db.prepare('SELECT COUNT(*) AS n FROM transactions WHERE user_id = ?').get(id).n;
+  const run = (v) => { process.env.ADMIN_DELETE_USERS = v; try { del(db); } finally { delete process.env.ADMIN_DELETE_USERS; } };
+
+  test('borra solo las cuentas pedidas, con sus datos', () => {
+    const [a, b, keep] = [add('d1@x.co'), add('d2@x.co'), add('queda@x.co')];
+    const before = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
+    run(`${a}:d1@x.co,${b}:otro@x.co`); // un correo no cuadra → no se borra nada
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM users').get().n, before);
+    run(`${a}:d1@x.co,${b}:d2@x.co`);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM users').get().n, before - 2);
+    assert.deepEqual([txs(a), txs(b), txs(keep)], [0, 0, 1]);
+  });
+
+  test('registro cerrado rechaza cuentas nuevas', async () => {
+    process.env.REGISTRATION_CLOSED = '1';
+    try {
+      const c = await client();
+      const r = await c.send('post', '/api/auth/register', { name: 'Nueva', email: 'nueva@x.co', password: PASS });
+      assert.equal(r.status, 403);
+    } finally { delete process.env.REGISTRATION_CLOSED; }
+  });
+});

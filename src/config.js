@@ -30,6 +30,8 @@ module.exports = {
   port: Number(process.env.PORT) || 3000,
   dbPath,
   jwtSecret: loadSecret(),
+  // REGISTRATION_CLOSED=1 → nadie puede crear cuentas nuevas (se lee en cada petición)
+  get registrationClosed() { return process.env.REGISTRATION_CLOSED === '1'; },
   accessTtlSec: 15 * 60, // 15 minutos
   refreshTtlSec: 7 * 24 * 60 * 60, // 7 días
   bcryptRounds: env === 'test' ? 4 : 12,

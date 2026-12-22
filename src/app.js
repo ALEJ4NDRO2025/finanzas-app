@@ -38,7 +38,8 @@ const PUBLIC = path.join(__dirname, '..', 'public');
 const VERSION = crypto.createHash('sha256')
   .update(['index.html', 'styles.css', 'ui.js', 'api.js'].map((f) => fs.readFileSync(path.join(PUBLIC, f))).join(''))
   .digest('hex').slice(0, 10);
-const INDEX = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8').replaceAll('__V__', VERSION);
+const INDEX = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8').replaceAll('__V__', VERSION)
+  .replace('<html', config.registrationClosed ? '<html data-registro="cerrado"' : '<html');
 app.locals.version = VERSION;
 
 // El HTML nunca se guarda en caché; JS y CSS llevan ?v=<hash> en su URL, así que se pueden guardar un año:
