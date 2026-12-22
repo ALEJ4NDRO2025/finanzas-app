@@ -10,9 +10,9 @@ const FinanzasUI = (() => {
   // Colores de categoría: tonos medios que se leen sobre la tinta del fondo.
   const PALETTE = ['#7c8cff', '#ffb35c', '#ff7eb6', '#4fc8f0', '#b99bff', '#f2d14c', '#5fd6b8', '#ff9f8a', '#a6dd5c', '#e79bff', '#9aa4b8'];
   // Tema de temporada: pigmentos tradicionales (índigo, ocre, ciruela, musgo…).
-  const PALETTE_EDO = ['#8ba6d8', '#dfa257', '#e38ba3', '#7fbac6', '#b69bd2', '#d9bb4f', '#7cc0a0', '#e2957c', '#abc161', '#cf90c2', '#ab9f8e'];
+  const PALETTE_EDO = ['#7f9ce0', '#e0a04e', '#e0849f', '#6fbccd', '#ab93dc', '#dcbd4c', '#66c3a3', '#e8907a', '#a6c65c', '#cb8bcb', '#a0a3b3'];
   const edo = () => document.documentElement.dataset.theme === 'edo';
-  const catColor = (c) => { const PAL = edo() ? PALETTE_EDO : PALETTE; if (CATS.ingreso.includes(c)) return edo() ? '#86c49a' : '#34d39b'; const all = [...CATS.gasto, ...CATS.ingreso]; const i = all.indexOf(c); return PAL[(i >= 0 ? i : [...c].reduce((a, ch) => a + ch.charCodeAt(0), 0)) % PAL.length]; };
+  const catColor = (c) => { const PAL = edo() ? PALETTE_EDO : PALETTE; if (CATS.ingreso.includes(c)) return '#34d39b'; const all = [...CATS.gasto, ...CATS.ingreso]; const i = all.indexOf(c); return PAL[(i >= 0 ? i : [...c].reduce((a, ch) => a + ch.charCodeAt(0), 0)) % PAL.length]; };
   const cop = (n) => '$ ' + Math.round(n).toLocaleString('es-CO');
   const int = (n) => Math.round(Math.abs(n)).toLocaleString('es-CO');
   const compact = (n) => (n >= 1e6 ? (n / 1e6).toLocaleString('es-CO', { maximumFractionDigits: 1 }) + ' M'
@@ -108,15 +108,17 @@ const FinanzasUI = (() => {
   // Ícono de cada categoría conocida; las que crea la persona muestran su inicial.
   const CAT_ICON = { Mercado: 'mercado', Almuerzos: 'almuerzos', Arriendo: 'arriendo', Servicios: 'servicios', Transporte: 'transporte', 'Plan celular': 'celular', Salud: 'salud', 'Educación': 'educacion', Salidas: 'salidas', Ropa: 'ropa', Deudas: 'deudas', Salario: 'salario', Freelance: 'freelance', Ventas: 'ventas', Prima: 'prima' };
   function avatar(category, toGoal) {
-    const color = toGoal ? (edo() ? '#dcae58' : '#f4c84a') : catColor(category);
+    const color = toGoal ? (edo() ? '#d9b25f' : '#f4c84a') : catColor(category);
     const name = toGoal ? 'metas' : CAT_ICON[category];
     return h('span', { class: 'avatar', style: `--c:${color};color:${color};background:${color}24`, 'aria-hidden': 'true' }, name ? icon(name) : category.charAt(0).toUpperCase());
   }
   // Triángulo de alza o baja, como en un tablero de bolsa.
   const tri = (up) => { const el = svg('svg', { viewBox: '0 0 10 10', 'aria-hidden': 'true', class: `tri ${up ? 'up' : 'down'}` }); el.append(svg('path', { d: up ? 'M5 1.5 9 8.5H1z' : 'M5 8.5 1 1.5h8z' })); return el; };
-  // Marca: tres velas.
+  // Marca: tres velas; con el tema de temporada, tres garras de dragón. Cambia sola con el tema.
+  const CLAWS = [['M3 5.5C6.5 6 9 10.5 6.2 21.5 5.8 15 4.8 10 1.8 7.2z', ''], ['M10.2 2C14 2.6 16.5 8 13.4 20 13 13 12 7.2 9 4z', ' mid'], ['M17.6 5.5C21.1 6 23.6 10.5 20.8 21.5 20.4 15 19.4 10 16.4 7.2z', '']];
   function logo() {
     const el = svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', class: 'logo' });
+    if (edo()) { CLAWS.forEach(([d, c]) => el.append(svg('path', { d, class: `claw${c}` }))); return el; }
     [['M5 3v18', 'M3.5 8h3v8h-3z', 'up'], ['M12 2v16', 'M10.5 5h3v7h-3z', 'down'], ['M19 6v16', 'M17.5 10h3v9h-3z', 'up']].forEach(([wick, body, c]) => {
       el.append(svg('path', { d: wick, class: `wick ${c}` }), svg('path', { d: body, class: `body ${c}` }));
     });

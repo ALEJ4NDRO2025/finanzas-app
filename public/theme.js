@@ -6,7 +6,12 @@ const Tema = (() => {
   const read = () => { try { return localStorage.getItem('tema'); } catch { return null; } };
   function apply(t) {
     if (t === 'edo') root.dataset.theme = 'edo'; else delete root.dataset.theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'edo' ? '#120c0b' : '#0d1017');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'edo' ? '#0a0c12' : '#0d1017');
+    // El logo sigue al tema también en la pestaña y en el ícono con que se instala la app.
+    const v = t === 'edo' ? '-edo' : '';
+    document.querySelector('link[rel="manifest"]')?.setAttribute('href', `/manifest${v}.webmanifest`);
+    document.querySelector('link[rel="icon"]')?.setAttribute('href', `/icons/icon${v}-192.png`);
+    document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute('href', `/icons/apple-touch-icon${v}.png`);
   }
   apply(read() ?? 'edo');
   return {
