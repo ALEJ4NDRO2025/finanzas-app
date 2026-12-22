@@ -69,7 +69,9 @@ const Api = (() => {
   const root = document.getElementById('app');
 
   // App instalable: el service worker solo guarda la pantalla "sin conexión", nunca datos ni respuestas de la API.
-  navigator.serviceWorker?.register('/sw.js').catch(() => {});
+  // En el APK (WebView) no se usa, y se retira si quedó de antes: podía dejar la app en blanco.
+  if (/; wv\)/.test(navigator.userAgent)) navigator.serviceWorker?.getRegistrations().then((rs) => rs.forEach((x) => x.unregister())).catch(() => {});
+  else navigator.serviceWorker?.register('/sw.js').catch(() => {});
   // Chrome avisa cuando se puede instalar; en ese momento aparece el botón en la cabecera.
   let installEvent = null;
   let ui = null;
@@ -111,21 +113,21 @@ const Api = (() => {
   }
   if (new URLSearchParams(location.search).has('instalar') && !inApk && !installed) { installScreen(); return; }
 
-  // Dentro del APK: aviso para pasarse, una vez por cada vez que se abre.
+  // Dentro del APK: aviso para pasarse, como mucho una vez por semana.
   if (inApk) {
-    let seen = false; try { seen = !!sessionStorage.getItem('aviso-icono'); } catch { /* sin storage */ }
+    let seen = false; try { seen = Date.now() - Number(localStorage.getItem('aviso-icono') || 0) < 7 * 864e5; } catch { /* sin storage */ }
     if (!seen) setTimeout(() => {
-      const close = () => { try { sessionStorage.setItem('aviso-icono', '1'); } catch { /* sin storage */ } box.remove(); };
+      const close = () => { try { localStorage.setItem('aviso-icono', String(Date.now())); } catch { /* sin storage */ } box.remove(); };
       // El APK entrega a Android todo enlace que no sea de este sitio; googlechrome:// abre justo en Chrome.
       const url = `${location.origin}/?instalar`;
-      const msg = h('p', {}, 'Esta versión no puede cambiarlo. La de Chrome sí, y se actualiza sola.');
+      const msg = h('p', {}, 'Trae el ícono del dragón y se actualiza sola. Se instala desde Chrome. Esta sigue funcionando y tus datos son los mismos.');
       const copy = h('button', { type: 'button', hidden: true, onclick: async () => { try { await navigator.clipboard.writeText(url); copy.textContent = 'Enlace copiado'; } catch { copy.textContent = url; } } }, 'Copiar enlace');
       const go = h('a', { class: 'btn-primary inst-go', href: `googlechrome://navigate?url=${encodeURIComponent(url)}`, onclick: () => setTimeout(() => {
         if (document.visibilityState === 'hidden') { close(); return; }
         msg.textContent = 'Chrome no se abrió. Copia el enlace, abre Chrome y pégalo arriba.'; copy.hidden = false;
-      }, 2000) }, 'Cambiar ícono');
+      }, 2000) }, 'Instalar la nueva');
       const box = h('div', { class: 'inst-back' }, h('div', { class: 'inst-card', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'inst-t' }, dragonIcon(),
-        h('h2', { id: 'inst-t' }, 'Tu ícono sigue siendo el viejo'), msg, go, copy,
+        h('h2', { id: 'inst-t' }, 'Hay una versión nueva de la app'), msg, go, copy,
         h('button', { class: 'btn-ghost', type: 'button', onclick: close }, 'Ahora no')));
       document.body.append(box); go.focus();
     }, 2200);

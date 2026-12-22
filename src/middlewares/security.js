@@ -58,12 +58,11 @@ function checkOrigin(req, res, next) {
 }
 
 // Clientes desactualizados: la página vieja sigue llamando a la API. Si no envía la versión actual,
-// el servidor le indica recargar y le pide al navegador borrar la caché de este sitio (no las cookies).
+// el servidor le indica recargar. Basta con eso: el HTML nunca se guarda y JS/CSS llevan su versión en la URL.
 function versionCheck(req, res, next) {
   const current = req.app.locals.version;
   if (current && req.get('x-app-version') !== current) {
     res.setHeader('X-App-Reload', '1');
-    res.setHeader('Clear-Site-Data', '"cache"');
   }
   next();
 }
