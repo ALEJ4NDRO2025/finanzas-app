@@ -174,3 +174,9 @@
 @media (max-width: 480px) { [data-theme="edo"] .goal-card.done::after { bottom: 110px; } }
 [data-theme="edo"] .goal-card h3 { font-size: .9rem; }
 @media (min-width: 900px) { [data-theme="edo"] .add-btn { font-size: .86rem; padding: 0 14px; } }
+
+/* Fluidez: cada cosa que se mueve va en su propia capa, y sin desenfoques detrás de la barra */
+[data-theme="edo"] .rail { -webkit-backdrop-filter: none; backdrop-filter: none; background: #0a0c12; }
+.yk-waves, .yk-fx > *, :is(.hero-art, .auth-bg, .yk-open) > canvas, [data-theme="edo"] .big-kanji { will-change: transform; }
+.hero-art, .auth-bg, .yk-open, .yk-fx { contain: strict; }
+.hero-art { contain: layout paint; }

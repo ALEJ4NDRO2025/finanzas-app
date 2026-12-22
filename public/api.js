@@ -232,11 +232,20 @@ const Api = (() => {
     const name = isReg ? h('input', { id: 'name', autocomplete: 'name', required: true, minlength: '2', maxlength: '60' }) : null;
     const email = h('input', { id: 'email', type: 'email', autocomplete: 'email', required: true });
     const code = isRec ? h('input', { id: 'code', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', required: true, placeholder: 'XXXXX-XXXXX-XXXXX-XXXXX', maxlength: '40' }) : null;
-    const pass = h('input', { id: 'password', type: 'password', autocomplete: isReg || isRec ? 'new-password' : 'current-password', required: true, minlength: isReg || isRec ? '10' : '1' });
+    const pass = h('input', { id: 'password', type: 'password', autocomplete: isReg || isRec ? 'new-password' : 'current-password', autocapitalize: 'none', spellcheck: 'false', required: true, minlength: isReg || isRec ? '10' : '1' });
+    // Ojito para ver lo que se escribe. Al enviar se vuelve a ocultar.
+    const eye = h('button', { class: 'eye', type: 'button', 'aria-label': 'Mostrar contraseña', 'aria-pressed': 'false', 'aria-controls': 'password', onclick: () => showPass(pass.type === 'password') }, icon('ojo'));
+    const showPass = (on) => {
+      const at = pass.selectionStart, focused = document.activeElement === pass;
+      pass.type = on ? 'text' : 'password'; eye.setAttribute('aria-pressed', String(on));
+      eye.setAttribute('aria-label', on ? 'Ocultar contraseña' : 'Mostrar contraseña'); eye.replaceChildren(icon(on ? 'ojoNo' : 'ojo'));
+      if (focused && at !== null) pass.setSelectionRange(at, at);
+    };
+    eye.addEventListener('pointerdown', (e) => e.preventDefault()); // no quita el foco del campo ni cierra el teclado
     const submit = h('button', { class: 'btn-primary', type: 'submit' }, isReg ? 'Crear cuenta' : isRec ? 'Cambiar contraseña' : 'Entrar');
     const form = h('form', {
       onsubmit: async (e) => {
-        e.preventDefault(); err.hidden = true; submit.disabled = true;
+        e.preventDefault(); showPass(false); err.hidden = true; submit.disabled = true;
         try {
           const body = { email: email.value, password: pass.value, ...(isReg && { name: name.value }), ...(isRec && { code: code.value }) };
           const url = isReg ? '/api/auth/register' : isRec ? '/api/auth/recover' : '/api/auth/login';
@@ -247,7 +256,7 @@ const Api = (() => {
       isReg ? h('div', { class: 'field' }, h('label', { for: 'name' }, 'Tu nombre'), name) : null,
       h('div', { class: 'field' }, h('label', { for: 'email' }, 'Correo'), email),
       isRec ? h('div', { class: 'field' }, h('label', { for: 'code' }, 'Código de recuperación'), code) : null,
-      h('div', { class: 'field' }, h('label', { for: 'password' }, isRec ? 'Contraseña nueva' : 'Contraseña'), pass),
+      h('div', { class: 'field' }, h('label', { for: 'password' }, isRec ? 'Contraseña nueva' : 'Contraseña'), h('div', { class: 'pass-wrap' }, pass, eye)),
       isReg || isRec ? h('p', { class: 'hint' }, 'Mínimo 10 caracteres, con mayúscula, minúscula y número.') : null,
       err, submit);
     const intro = isReg ? 'Lleva ingresos, gastos, presupuestos y metas en un solo lugar.'

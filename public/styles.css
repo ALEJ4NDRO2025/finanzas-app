@@ -551,3 +551,10 @@ form.quick .span, form.quick > .error { grid-column: 1 / -1; }
 .inst-card { width: min(100%, 420px); display: grid; gap: 14px; justify-items: center; text-align: center; background: var(--surface); border-radius: 20px; padding: 26px 22px 14px; }
 .inst-card h2 { font-size: 1.3rem; }
 .inst-card p { color: var(--muted); }
+
+/* Ver u ocultar la contraseña */
+.pass-wrap { position: relative; }
+.pass-wrap input { padding-right: 52px; }
+.pass-wrap input::-ms-reveal { display: none; }
+.eye { position: absolute; right: 2px; top: 50%; translate: 0 -50%; width: 46px; min-height: 44px; padding: 0; background: none; color: var(--muted); }
+.eye:hover, .eye[aria-pressed="true"] { background: none; color: var(--fg); }

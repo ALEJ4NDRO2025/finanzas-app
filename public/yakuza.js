@@ -37,64 +37,112 @@ const Yak = (() => {
     }
     return o;
   }
+  // Cabeza pasada a imagen una sola vez: volver a dibujar el SVG en cada cuadro era lo más lento.
+  const headCache = new Map();
+  function headAt(n, px) { // px: píxeles reales por unidad de dibujo
+    const src = part(n); if (!src.complete || !src.naturalWidth) return null;
+    const key = `${n}@${px.toFixed(2)}`; if (headCache.has(key)) return headCache.get(key);
+    const c = document.createElement('canvas'); c.width = Math.ceil(680 * px); c.height = Math.ceil(440 * px);
+    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); headCache.set(key, c); return c;
+  }
+
+  // Un tramo del cuerpo en coordenadas propias: x a lo largo, y de lomo (-) a vientre (+).
+  const LEVELS = 24;
+  function paintSegment(g, w, ds, odd) {
+    g.lineCap = g.lineJoin = 'round';
+    const e = Math.min(1.6, w * .3); // el relleno queda un poco adentro para no tapar el filo dorado del tramo vecino
+    g.fillStyle = '#1a2233'; g.fillRect(0, e - w, ds * 2, (w - e) * 2);
+    g.strokeStyle = '#d9b25f'; g.lineWidth = 1.7; g.beginPath(); g.moveTo(0, -w); g.lineTo(ds * 1.5, -w); g.moveTo(0, w); g.lineTo(ds * 1.5, w); g.stroke();
+    if (w > 4) {
+      g.lineWidth = .9; const r = w * .36;
+      for (const s of odd ? [-.72, -.3, .12] : [-.92, -.51, -.09, .3]) {
+        const y = s * w; g.fillStyle = s < -.1 ? '#28344e' : '#1a2233'; g.beginPath(); g.moveTo(-r * .3, y - r * .7);
+        g.quadraticCurveTo(r, y - r * .6, r * 1.05, y); g.quadraticCurveTo(r, y + r * .6, -r * .3, y + r * .7); g.fill(); g.stroke();
+      }
+    }
+    g.fillStyle = '#ecdfc2'; g.strokeStyle = '#07080c'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, w * .5); g.lineTo(ds, w * .5); g.quadraticCurveTo(ds * 2, w * .74, ds, w * .96); g.lineTo(0, w * .96); g.closePath(); g.fill(); g.stroke();
+  }
+  function paintSpine(g, w, odd) {
+    const h = w * .85, q = -1; g.fillStyle = odd ? '#c01c33' : '#8a1526'; g.strokeStyle = '#07080c'; g.lineWidth = 1.2; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(-w * .24, 0); g.quadraticCurveTo(Math.cos(q) * h * .5, Math.sin(q) * h * .5, Math.cos(q + .3) * h, Math.sin(q + .3) * h); g.lineTo(w * .3, 0); g.fill(); g.stroke();
+  }
+
   function dragon(cv, W0, H0, path, W, hs, len) {
-    const dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = W0 * dpr; cv.height = H0 * dpr;
-    const g = cv.getContext('2d'), P = curve(path);
+    const g = cv.getContext('2d'), P = curve(path), n = Math.round(len / (W * .25)), ds = len / n, pad = 3;
     const D = { at: 0, jaw: .05, zoom: 1, amp: 1, run: true, ox: 0, oy: 0, fast: false, visible: true, cv };
     const io = window.IntersectionObserver ? new IntersectionObserver((e) => { D.visible = e.at(-1).isIntersecting; }) : null; io?.observe(cv);
-    let seen = false, skip = false, drawn = 0;
+    const wd = (q) => W * (.74 + .26 * Math.min(1, q / .22)) * (1 - Math.max(0, (q - .38) / .62) ** 1.5 * .93);
+
+    // Nitidez de la pantalla real; si el celular no alcanza, baja sola un paso antes que ir a saltos.
+    let dpr = Math.min(2.5, window.devicePixelRatio || 1), seg = null, spine = null;
+    function setup() {
+      cv.width = Math.round(W0 * dpr); cv.height = Math.round(H0 * dpr);
+      const make = (w, h, ox, oy, fn) => { const c = document.createElement('canvas'); c.width = Math.ceil(w * dpr); c.height = Math.ceil(h * dpr); const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr); fn(x); return { c, w: c.width / dpr, h: c.height / dpr, ox, oy }; };
+      seg = []; spine = [];
+      for (let k = 0; k <= LEVELS; k++) {
+        const w = Math.max(.6, W * k / LEVELS), r = w * .4;
+        for (const odd of [0, 1]) {
+          seg.push(make(Math.max(ds * 2, r * 1.1) + r + pad * 2, w * 2 + pad * 2, r + pad, w + pad, (x) => paintSegment(x, w, ds, odd)));
+          spine.push(make(w * 1.2 + pad * 2, w * .95 + pad * 2, w * .24 + pad, w * .9 + pad, (x) => paintSpine(x, w, odd)));
+        }
+      }
+    }
+    setup();
+
+    let seen = false, drawn = 0, last = 0, slow = 0, count = 0;
     function frame(now) {
       if (cv.isConnected) seen = true; else if (seen) { io?.disconnect(); return; }
       const still = level() === 0;
-      const ready = ['atras', 'mandibula', 'arriba'].every((n) => part(n).complete);
+      const ready = ['atras', 'mandibula', 'arriba'].every((k) => part(k).complete);
       if (still && drawn && ready) { io?.disconnect(); return; } // quieta: un solo cuadro, sin gastar batería
       requestAnimationFrame(frame);
-      skip = !skip;
-      if (!D.run || !D.visible || !seen || (skip && !D.fast)) return; // nadando va a 30 cuadros; en los ataques, a todos
+      const gap = now - last;
+      if (gap < 12) return; // en pantallas de 90 o 120 Hz no hace falta dibujar más de unas 60 veces por segundo
+      last = now;
+      if (!D.run || !D.visible || !seen || (drawn && !D.fast && document.getElementById('app')?.inert)) return; // tapado por una hoja: no se dibuja
+      if (gap < 120 && !still) { count++; if (gap > 24) slow++; if (count === 45) { if (slow > 15 && dpr > 1.5) { dpr = Math.max(1.5, dpr - .5); setup(); } count = slow = 0; } }
       draw(still ? 1.2 : now / 1000, still); if (ready) drawn = 1;
     }
+
+    const X = new Float32Array(n + 3), Y = new Float32Array(n + 3);
     function draw(t, still) {
-      const n = Math.round(len / (W * .25)), st = len / n / 2, C = [];
-      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W0, H0); g.translate(D.ox, D.oy);
-      for (let i = 0; i <= n + 2; i++) {
-        const k = Math.min(P.length - 2, Math.max(1, Math.round(D.at + i * st))), a = P[k - 1], b = P[k + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-        const w = Math.sin(i * .17 - t * 2.6) * W * .42 * Math.min(1, i / 12) * D.amp; C.push([P[k][0] - (b[1] - a[1]) / d * w, P[k][1] + (b[0] - a[0]) / d * w]);
+      const m = P.length - 2;
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingQuality = 'high';
+      for (let i = 0; i <= n + 2; i++) { // posición exacta entre dos puntos de la curva: sin saltitos
+        const f = Math.min(m - .001, Math.max(1, D.at + i * ds / 2)), k = Math.floor(f), q = f - k, a = P[k], b = P[k + 1], c = P[k - 1], d = P[Math.min(m + 1, k + 2)];
+        const tx = (b[0] - c[0]) * (1 - q) + (d[0] - a[0]) * q, ty = (b[1] - c[1]) * (1 - q) + (d[1] - a[1]) * q, l = Math.hypot(tx, ty) || 1;
+        const w = Math.sin(i * .17 - t * 2.6) * W * .42 * Math.min(1, i / 12) * D.amp;
+        X[i] = a[0] + (b[0] - a[0]) * q - ty / l * w; Y[i] = a[1] + (b[1] - a[1]) * q + tx / l * w;
       }
-      const [hx, hy] = C[0]; g.translate(hx, hy); g.scale(D.zoom, D.zoom); g.translate(-hx, -hy);
-      const wd = (q) => W * (.74 + .26 * Math.min(1, q / .22)) * (1 - Math.max(0, (q - .38) / .62) ** 1.5 * .93);
-      const F = (i) => { const a = C[Math.max(0, i - 1)], b = C[Math.min(n + 2, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [C[i][0], C[i][1], (b[0] - a[0]) / d, (b[1] - a[1]) / d]; };
-      const pt = (i, s) => { const f = F(i), w = wd(Math.min(1, i / n)) * s; return [f[0] - f[3] * w, f[1] + f[2] * w]; };
-      g.lineCap = g.lineJoin = 'round';
+      const hx = X[0], hy = Y[0], z = D.zoom, big = z > 1.25;
+      // Todo queda como: pantalla = base + zoom · (punto − cabeza)
+      const bx = hx + D.ox, by = hy + D.oy, S = dpr * z;
+      const place = (x, y, a, s = 1) => { const c = Math.cos(a) * S * s, e = Math.sin(a) * S * s; g.setTransform(c, e, -e, c, (bx + (x - hx) * z) * dpr, (by + (y - hy) * z) * dpr); };
+      const mx = 90 / z + W * 2; // margen para no dibujar lo que cae fuera
       for (let i = n - 1; i >= 0; i--) { // de la cola a la cabeza, para que las vueltas se monten bien
-        const f = F(i), w = wd(i / n), a = Math.atan2(f[3], f[2]);
-        if (i % 3 === 0 && i > 2) { // espinas
-          const b = pt(i, -.9), h = w * .85, q = a - 1 + Math.sin(t * 4 - i * .4) * .12;
-          g.fillStyle = i % 2 ? '#c01c33' : '#8a1526'; g.strokeStyle = '#07080c'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(b[0] - Math.cos(a) * w * .24, b[1] - Math.sin(a) * w * .24);
-          g.quadraticCurveTo(b[0] + Math.cos(q) * h * .5, b[1] + Math.sin(q) * h * .5, b[0] + Math.cos(q + .3) * h, b[1] + Math.sin(q + .3) * h);
-          g.lineTo(b[0] + Math.cos(a) * w * .3, b[1] + Math.sin(a) * w * .3); g.fill(); g.stroke();
+        const sx = bx + (X[i] - hx) * z, sy = by + (Y[i] - hy) * z; if (sx < -mx * z || sy < -mx * z || sx > W0 + mx * z || sy > H0 + mx * z) continue;
+        const p = Math.max(0, i - 1), a = Math.atan2(Y[i + 1] - Y[p], X[i + 1] - X[p]), w = wd(i / n), odd = i % 2;
+        const lv = Math.min(LEVELS, Math.max(1, Math.round(w / W * LEVELS))), k = lv * 2 + odd, fit = w / (W * lv / LEVELS);
+        if (i % 3 === 0 && i > 2) { // espina, con su vaivén
+          const e = spine[k], u = -.9 * w; place(X[i] - Math.sin(a) * u, Y[i] + Math.cos(a) * u, a + Math.sin(t * 4 - i * .4) * .12, fit);
+          if (big) paintSpine(g, w / fit, odd); else g.drawImage(e.c, -e.ox, -e.oy, e.w, e.h);
         }
-        const A = pt(i, -1), B = pt(i + 2, -1), E = pt(i + 2, 1), G = pt(i, 1);
-        g.fillStyle = '#1a2233'; g.beginPath(); g.moveTo(...A); g.lineTo(...B); g.lineTo(...E); g.lineTo(...G); g.fill();
-        g.strokeStyle = '#d9b25f'; g.lineWidth = 1.7; g.beginPath(); g.moveTo(...A); g.lineTo(...B); g.moveTo(...E); g.lineTo(...G); g.stroke();
-        if (w > 4) { // escamas
-          g.lineWidth = .9; const ca = Math.cos(a), sa = Math.sin(a), r = w * .36;
-          for (const s of i % 2 ? [-.72, -.3, .12] : [-.92, -.51, -.09, .3]) {
-            const c = pt(i, s), T = (x, y) => [c[0] + x * ca - y * sa, c[1] + x * sa + y * ca];
-            g.fillStyle = s < -.1 ? '#28344e' : '#1a2233'; g.beginPath(); g.moveTo(...T(-r * .3, -r * .7)); g.quadraticCurveTo(...T(r, -r * .6), ...T(r * 1.05, 0)); g.quadraticCurveTo(...T(r, r * .6), ...T(-r * .3, r * .7)); g.fill(); g.stroke();
-          }
-        }
-        const b1 = pt(i, .5), b2 = pt(i + 1, .5), b3 = pt(i + 1, .96), b4 = pt(i, .96), m = pt(i + 2, .74); // vientre
-        g.fillStyle = '#ecdfc2'; g.strokeStyle = '#07080c'; g.lineWidth = 1; g.beginPath(); g.moveTo(...b1); g.lineTo(...b2); g.quadraticCurveTo(...m, ...b3); g.lineTo(...b4); g.closePath(); g.fill(); g.stroke();
+        const e = seg[k]; place(X[i], Y[i], a);
+        if (big) paintSegment(g, w, ds, odd); // de cerca, en trazo para que no se pixele
+        else g.drawImage(e.c, -e.ox, -e.oy * fit, e.w, e.h * fit);
       }
-      const f = F(1), ha = Math.atan2(f[3], f[2]) * .55 + Math.sin(t * 1.3) * .05 * D.amp, j = D.jaw + (still ? 0 : Math.max(0, Math.sin(t * .9)) * .05);
-      g.translate(hx, hy); g.rotate(ha); g.scale(hs, hs); g.translate(-92, -18);
-      const im = (k) => { const x = part(k); if (x.complete && x.naturalWidth) g.drawImage(x, -320, -200, 680, 440); };
+      const ha = Math.atan2(Y[2] - Y[0], X[2] - X[0]) * .55 + Math.sin(t * 1.3) * .05 * D.amp, j = D.jaw + (still ? 0 : Math.max(0, Math.sin(t * .9)) * .05);
+      place(hx, hy, ha, hs); g.translate(-92, -18);
+      const px = big ? 3 : Math.min(3, hs * dpr);
+      const im = (k) => { const x = headAt(k, px); if (x) g.drawImage(x, -320, -200, 680, 440); };
       const turn = (x, y, a, fn) => { g.save(); g.translate(x, y); g.rotate(a); g.translate(-x, -y); fn(); g.restore(); };
       turn(110, 0, Math.sin(t * 2.2) * .035, () => im('atras'));
       const J = (x, y) => { const c = Math.cos(-j), s = Math.sin(-j); return [62 + (x - 62) * c - (y - 22) * s, 22 + (x - 62) * s + (y - 22) * c]; };
       g.fillStyle = '#4a0c16'; g.beginPath(); g.moveTo(70, 10); g.lineTo(-100, -14); g.lineTo(...J(-92, 32)); g.lineTo(...J(-20, 50)); g.lineTo(...J(80, 55)); g.fill();
       turn(62, 22, -j, () => im('mandibula')); turn(62, 10, j * .28, () => im('arriba'));
     }
+    // La versión grande de la cabeza (el mordisco) se prepara en un rato libre, no a mitad del golpe.
+    if (W0 >= innerWidth * .95 && H0 > 500) { const warm = () => ['atras', 'mandibula', 'arriba'].forEach((k) => headAt(k, 3)); setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(warm, { timeout: 600 }) : warm()), 250); }
     requestAnimationFrame(frame);
     return D;
   }
@@ -124,18 +172,19 @@ const Yak = (() => {
   let S = [], raf = 0, pc = null;
   function particles(list) {
     if (!pc?.isConnected) { pc = document.createElement('canvas'); pc.className = 'yk-parts'; fx().append(pc); }
-    pc.width = innerWidth; pc.height = innerHeight; S.push(...list);
+    const k = Math.min(2, window.devicePixelRatio || 1); S.push(...list);
+    if (!raf) { pc.width = innerWidth * k; pc.height = innerHeight * k; pc.getContext('2d').scale(k, k); }
     if (raf) return;
     let last = performance.now(); const c = pc.getContext('2d');
     const step = (now) => {
-      const d = Math.min(.04, (now - last) / 1000); last = now; c.clearRect(0, 0, pc.width, pc.height);
+      const d = Math.min(.04, (now - last) / 1000); last = now; c.clearRect(0, 0, innerWidth, innerHeight);
       S = S.filter((s) => {
         s.x += s.vx * d; s.y += s.vy * d; s.vy += s.g * d; s.a -= d * s.f; c.globalAlpha = Math.max(0, Math.min(1, s.a * 2));
         if (s.coin) {
           s.w += s.vw * d; c.save(); c.translate(s.x, s.y); c.rotate(s.w); c.scale(Math.cos(s.w * 2.2), 1); c.fillStyle = '#d9b25f'; c.beginPath(); c.ellipse(0, 0, 8, 13, 0, 0, TAU); c.fill();
           c.strokeStyle = '#7a5a1c'; c.lineWidth = 1.5; for (const y of [-6, 0, 6]) { c.beginPath(); c.moveTo(-4, y); c.lineTo(4, y); c.stroke(); } c.restore();
         } else { c.strokeStyle = s.c; c.lineWidth = s.r; c.beginPath(); c.moveTo(s.x, s.y); c.lineTo(s.x - s.vx * .035, s.y - s.vy * .035); c.stroke(); }
-        return s.a > 0 && s.y < pc.height + 40;
+        return s.a > 0 && s.y < innerHeight + 40;
       });
       if (S.length) raf = requestAnimationFrame(step); else { raf = 0; pc.remove(); }
     };
