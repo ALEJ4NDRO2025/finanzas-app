@@ -36,7 +36,7 @@ app.use('/api', notFound);
 // La versión es un hash de los archivos del frontend: cambia sola en cada despliegue que los toque.
 const PUBLIC = path.join(__dirname, '..', 'public');
 const VERSION = crypto.createHash('sha256')
-  .update(['index.html', 'styles.css', 'edo.css', 'theme.js', 'ui.js', 'api.js'].map((f) => fs.readFileSync(path.join(PUBLIC, f))).join(''))
+  .update(['index.html', 'styles.css', 'edo.css', 'theme.js', 'yakuza.js', 'ui.js', 'api.js'].map((f) => fs.readFileSync(path.join(PUBLIC, f))).join(''))
   .digest('hex').slice(0, 10);
 const INDEX = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8').replaceAll('__V__', VERSION)
   .replace('<html', config.registrationClosed ? '<html data-registro="cerrado"' : '<html');

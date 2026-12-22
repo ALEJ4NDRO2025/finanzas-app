@@ -1,7 +1,8 @@
 """Ilustraciones del tema de temporada (public/edo/*.svg). Dibujo propio, generado por código:
 dragón de tatuaje tradicional, olas seigaiha, camelias de invierno y luna.  Uso: python3 tools/make-edo-art.py"""
-import math, random, pathlib
-OUT = pathlib.Path(__file__).resolve().parent.parent / 'public' / 'edo'
+import math, random, pathlib, subprocess
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+OUT = ROOT / 'public' / 'edo'
 INK, NIGHT, SEA, SEA2, BONE = '#07080c', '#0b0d13', '#121826', '#1b2436', '#ecdfc2'
 RED, RED2, DEEP, GOLD, LEAF = '#a51c2e', '#c9384a', '#5c0c1a', '#d9b25f', '#1d3a35'
 CRIM2 = '#7d1322'
@@ -99,7 +100,8 @@ def limb(x, y, S, a1, a2, a3, pearl=False):
     return ''.join(o)
 
 BODY, BODY2 = '#1a2233', '#26324a'
-def dragon_head(x, y, k, rot=0):
+CUT = '@@'
+def dragon_head(x, y, k, rot=0, parts=False):
     o = [f'<g transform="translate({f(x, y)}) rotate({rot}) scale({k})">']; T = lambda *a, **kw: o.append(tuft(*a, **kw))
     P = lambda d, fill, st=GOLD, w=2.4: o.append(f'<path d="{d}" fill="{fill}" stroke="{st}" stroke-width="{w}" stroke-linejoin="round" stroke-linecap="round"/>')
     # crin, de atrás hacia adelante
@@ -112,15 +114,19 @@ def dragon_head(x, y, k, rot=0):
         P(smooth([t(q) for q in h]) + 'L' + f(*t(h2[0])) + smooth([t(q) for q in h2])[1:].replace(f(*t(h2[0])), '', 1) + 'Z', BONE, INK)
         P(smooth([t(q) for q in [(146, -110), (150, -138), (172, -164)]]) + smooth([t(q) for q in [(172, -164), (170, -138), (174, -116)]])[1:].replace(f(*t((172, -164))), '', 1) + 'Z', BONE, INK)
         for u in ((118, -92, 122, -72), (136, -104, 138, -82)): a = t(u[:2]); b = t(u[2:]); P('M' + f(*a) + 'L' + f(*b), 'none', '#a08a5c', 2)
+    o.append(CUT + 'J')
     # barba
     for px, L, a in ((70, 66, 1.35), (44, 60, 1.5), (16, 56, 1.65), (-14, 52, 1.8), (-44, 50, 1.95), (-70, 46, 2.15)): T(px, 58, L, a, 9, -.3)
+    o.append(CUT + 'M')
     # boca por dentro y lengua
     P('M52 12L-104 -16L-96 30L-20 50L52 44Z', '#4a0c16', 'none', 0)
     P('M40 30C10 14 -30 22 -62 12C-92 2 -120 6 -140 -8C-134 16 -110 24 -84 28C-50 36 -8 44 40 40Z', '#d5485a', INK)
+    o.append(CUT + 'J')
     # mandíbula
     for px, py, L in ((-84, 22, 24), (-62, 32, 15), (-42, 35, 15), (-22, 36, 14), (-2, 34, 13), (16, 31, 12)): T(px, py + 3, L, -1.57 - .12, 5, .12, BONE, False)
     P(smooth([(60, 18), (30, 33), (-10, 39), (-50, 37), (-84, 25), (-98, 18), (-104, 34), (-88, 54), (-50, 64), (0, 66), (50, 70), (92, 66)]) + 'L100 20Z', BODY)
     P(smooth([(-86, 46), (-50, 54), (0, 56), (46, 58)]), 'none', GOLD, 1.5)
+    o.append(CUT + 'T')
     # dientes de arriba
     for px, py, L in ((-98, -14, 30), (-74, -14, 15), (-56, -14, 15), (-38, -9, 15), (-20, -5, 14), (-2, -2, 13), (16, 1, 12)): T(px, py - 3, L, 1.57 + .1, 5.5, -.14, BONE, False)
     # cráneo y hocico
@@ -139,10 +145,11 @@ def dragon_head(x, y, k, rot=0):
     for a, L in ((-.95, 60), (-.62, 74), (-.3, 78)): T(52, -44, L, a, 9, .28)
     P(smooth([(-6, -36), (12, -56), (40, -62), (72, -46), (50, -51), (22, -46)], True), CRIM2, INK, 2.4)
     T(74, 22, 58, .35, 9, -.3)
+    o.append(CUT + 'W')
     # bigotes
     for d in ('M-104 -26C-150 -14 -168 -62 -214 -52C-250 -44 -262 -8 -300 -20', 'M-96 -14C-136 14 -150 66 -200 62C-232 60 -240 92 -268 96'):
         P(d, 'none', INK, 8); P(d, 'none', GOLD, 4.4)
-    return ''.join(o) + '</g>'
+    return ''.join(x for x in o if not x.startswith(CUT)) + '</g>' if not parts else o[1:]
 
 def dragon(pts, W, head, legs=(), n=260, sides=1):
     """pts: línea central de la cabeza a la cola. Se pinta de cola a cabeza para que las vueltas se monten bien."""
@@ -179,12 +186,26 @@ def save(name, w, h, body, bg=True):
 moon = lambda x, y, r: f'<circle cx="{x}" cy="{y}" r="{r}" fill="{GOLD}"/><circle cx="{x}" cy="{y}" r="{r-7}" fill="none" stroke="{NIGHT}" stroke-opacity=".28" stroke-width="1.5"/>'
 if __name__ == '__main__':
     OUT.mkdir(exist_ok=True)
-    save('dragon-banda.svg', 900, 300, moon(640, 86, 58) + waves(900, 236, 110, 40, 12)
-         + dragon([(300, 128), (380, 150), (450, 214), (540, 208), (600, 130), (690, 104), (760, 170), (840, 196), (930, 130)], 33, (222, 120, .72, 4), [(.20, .5, 30, 2.1, 2.9, 2.5), (.62, .5, 26, 1.9, 1.2, 1.7)])
-         + waves(900, 290, 20, 40, 8) + camellia(60, 262, 34, 10) + camellia(842, 268, 36, 50))
-    save('dragon-noche-h.svg', 1600, 900, moon(1235, 250, 150) + cloud(1500, 130, 46) + cloud(760, 120, 34, -1) + waves(1600, 760, 200, 58, 30)
-         + dragon([(1010, 372), (1110, 400), (1215, 505), (1170, 660), (1010, 700), (900, 800), (1040, 900), (1240, 850), (1400, 720), (1440, 520), (1360, 360), (1420, 200), (1580, 160), (1680, 250)], 62, (890, 352, 1.28, 3), [(.085, .6, 62, 2.5, 3.1, 2.7, True), (.40, .6, 56, .9, .1, .5), (.66, .6, 50, .3, -.6, -.2)])
-         + waves(1600, 868, 60, 58, 14) + camellia(120, 800, 84, 8) + camellia(270, 872, 60, 60) + camellia(1540, 850, 70, 100))
-    save('dragon-noche-v.svg', 800, 1500, moon(560, 1010, 130) + waves(800, 1300, 240, 52, 26)
-         + dragon([(420, 1130), (520, 1150), (610, 1240), (560, 1370), (400, 1400), (420, 1500), (620, 1480), (740, 1330), (735, 1130), (660, 960), (560, 820), (640, 640), (820, 560)], 52, (330, 1108, 1.12, 2), [(.10, .6, 46, 2.4, 3.0, 2.6, True), (.52, .6, 42, .5, -.4, 0)])
-         + waves(800, 1450, 80, 52, 14) + camellia(110, 1420, 70, 8) + camellia(730, 1455, 58, 100))
+    # Fondos sin dragón: el dragón lo dibuja y lo mueve public/yakuza.js
+    save('fondo-banda.svg', 900, 400, moon(640, 120, 62) + waves(900, 316, 130, 40, 12))
+    save('fondo-h.svg', 1600, 900, moon(1235, 250, 150) + cloud(1500, 130, 46) + cloud(760, 120, 34, -1) + waves(1600, 740, 220, 58, 30))
+    save('fondo-v.svg', 800, 1500, moon(560, 1010, 130) + waves(800, 1290, 260, 52, 26))
+    save('olas.svg', 900, 240, waves(900, 56, 200, 44, 12) + camellia(70, 170, 50, 10) + camellia(840, 176, 46, 60), bg=False)
+    # Cabeza en piezas: la mandíbula se mueve aparte
+    P = {'B': '', 'J': '', 'M': '', 'T': '', 'W': ''}; at = 'B'
+    for x in dragon_head(0, 0, 1, parts=True):
+        if x.startswith(CUT): at = x[2:]
+        else: P[at] += x
+    head = lambda body: f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-320 -200 680 440" width="1360" height="880">{body}</svg>'
+    for name, body in (('atras', P['B'] + P['M']), ('mandibula', P['J']), ('arriba', P['T'] + P['W'])): (OUT / f'cabeza-{name}.svg').write_text(head(body))
+    # Ícono de la app: la cara de cerca, con la crin saliéndose del borde. view = lado visible en unidades del dibujo
+    face = P['B'] + P['M'] + P['J'] + P['T']
+    def icon(path, size, view, rx=0):
+        x, y = 14 - view / 2, -4 - view / 2
+        svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x} {y} {view} {view}"><defs><clipPath id="c"><rect x="{x}" y="{y}" width="{view}" height="{view}" rx="{view*rx}"/></clipPath></defs><g clip-path="url(#c)">'
+               f'<rect x="{x}" y="{y}" width="{view}" height="{view}" fill="#6f0f1f"/><circle cx="24" cy="-20" r="150" fill="{GOLD}"/>{face}</g></svg>')
+        subprocess.run(['rsvg-convert', '-w', str(size), '-h', str(size), '-o', str(ROOT / path)], input=svg.encode(), check=True)
+    icon('public/icons/dragon-192.png', 192, 330, .21); icon('public/icons/dragon-512.png', 512, 330, .21)
+    icon('public/icons/dragon-maskable-512.png', 512, 400); icon('public/icons/dragon-apple-180.png', 180, 340)
+    (ROOT / 'android/app/src/main/res/drawable-nodpi').mkdir(exist_ok=True)
+    icon('android/app/src/main/res/drawable-nodpi/ic_dragon.png', 432, 490)

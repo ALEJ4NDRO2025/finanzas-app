@@ -11,8 +11,8 @@ const Tema = (() => {
     // El HTML ya trae el de temporada, que es el que revisa el celular para actualizar el ícono instalado.
     const v = t === 'edo' ? '-edo' : '';
     document.querySelector('link[rel="manifest"]')?.setAttribute('href', `/manifest${v ? '' : '-clasico'}.webmanifest`);
-    document.querySelector('link[rel="icon"]')?.setAttribute('href', `/icons/icon${v}-192.png`);
-    document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute('href', `/icons/apple-touch-icon${v}.png`);
+    document.querySelector('link[rel="icon"]')?.setAttribute('href', v ? '/icons/dragon-192.png' : '/icons/icon-192.png');
+    document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute('href', v ? '/icons/dragon-apple-180.png' : '/icons/apple-touch-icon.png');
   }
   apply(read() ?? 'edo');
   return {

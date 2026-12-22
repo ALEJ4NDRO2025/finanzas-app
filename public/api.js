@@ -65,7 +65,7 @@ const Api = (() => {
 
 /* Arranque: si hay sesión → app; si no → pantalla de acceso. */
 (async () => {
-  const { h, mount, logo, Motion } = FinanzasUI;
+  const { h, mount, logo, Motion, icon } = FinanzasUI;
   const root = document.getElementById('app');
 
   // App instalable: el service worker solo guarda la pantalla "sin conexión", nunca datos ni respuestas de la API.
@@ -78,31 +78,41 @@ const Api = (() => {
 
   await Api.call('GET', '/api/auth/csrf');
 
-  // Video de fondo solo en las pantallas de acceso. Silenciado, en bucle y con botón de pausa.
-  // Con "reducir movimiento" activado en el celular se queda la imagen fija.
+  // Fondo del acceso: el dragón en el tema yakuza; en el clásico, el video de velas (en bucle, sin sonido, con pausa).
   let bg = null;
-  function showBg() {
+  function showBg(swim) {
     if (bg) return;
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // Versión vertical para celular y horizontal para pantallas anchas (así no se recorta el gráfico).
-    const o = window.innerWidth > window.innerHeight ? 'h' : 'v';
-    const video = h('video', { class: 'auth-video', muted: true, loop: true, playsinline: true, poster: `/media/bolsa-${o}.jpg`, preload: reduce ? 'none' : 'auto', 'aria-hidden': 'true' },
-      h('source', { src: `/media/bolsa-${o}.mp4`, type: 'video/mp4' }),
-      h('source', { src: `/media/bolsa-${o}.webm`, type: 'video/webm' }));
-    video.muted = true;
-    const toggle = h('button', { class: 'bg-toggle', type: 'button' });
-    const sync = () => { toggle.textContent = video.paused ? 'Reproducir fondo' : 'Pausar fondo'; };
-    toggle.addEventListener('click', () => { if (video.paused) video.play().catch(() => {}); else video.pause(); });
-    video.addEventListener('play', sync); video.addEventListener('pause', sync); sync();
-    bg = h('div', { class: 'auth-bg' }, video, h('div', { class: 'auth-veil' }));
+    bg = h('div', { class: 'auth-bg', 'aria-hidden': 'true' });
     document.body.prepend(bg);
-    document.body.append(toggle);
-    bg.toggle = toggle;
-    if (!reduce) video.play().catch(sync);
+    if (Yak.edo()) { bg.dragon = Yak.full(bg); if (swim) Yak.swimIn(bg.dragon); }
+    else {
+      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      // Versión vertical para celular y horizontal para pantallas anchas (así no se recorta el gráfico).
+      const o = window.innerWidth > window.innerHeight ? 'h' : 'v';
+      const video = h('video', { class: 'auth-video', muted: true, loop: true, playsinline: true, poster: `/media/bolsa-${o}.jpg`, preload: reduce ? 'none' : 'auto' },
+        h('source', { src: `/media/bolsa-${o}.mp4`, type: 'video/mp4' }),
+        h('source', { src: `/media/bolsa-${o}.webm`, type: 'video/webm' }));
+      video.muted = true;
+      const toggle = h('button', { class: 'bg-toggle', type: 'button' });
+      const sync = () => { toggle.textContent = video.paused ? 'Reproducir fondo' : 'Pausar fondo'; };
+      toggle.addEventListener('click', () => { if (video.paused) video.play().catch(() => {}); else video.pause(); });
+      video.addEventListener('play', sync); video.addEventListener('pause', sync); sync();
+      bg.append(video, h('div', { class: 'auth-veil' }));
+      document.body.append(toggle);
+      bg.toggle = toggle;
+      if (!reduce) video.play().catch(sync);
+    }
   }
-  function hideBg() { bg?.toggle.remove(); bg?.remove(); bg = null; }
+  function hideBg() { bg?.toggle?.remove(); bg?.remove(); bg = null; }
+  // Al girar el celular o cambiar el ancho, el dragón se vuelve a acomodar (el teclado solo cambia el alto).
+  let lastW = innerWidth;
+  window.addEventListener('resize', () => { if (innerWidth === lastW) return; lastW = innerWidth; if (bg?.dragon) { hideBg(); showBg(false); } });
 
-  const start = (user) => { hideBg(); return mountApp(user); };
+  const start = (user) => {
+    if (!bg?.dragon || !Yak.on()) { hideBg(); return mountApp(user); }
+    const box = bg; bg = null; Yak.markToday(); // lo quita la propia animación
+    return Yak.bite(box.dragon, box, root.querySelector('.auth'), () => mountApp(user));
+  };
   const mountApp = (user) => ui = mount(root, Api.store, {
     userName: user.name,
     onTheme: Tema.toggle,
@@ -115,8 +125,10 @@ const Api = (() => {
     onLogout: async () => { await Api.call('POST', '/api/auth/logout'); location.reload(); },
   });
 
-  try { return start((await Api.call('GET', '/api/auth/me')).user); } catch { /* sin sesión */ }
-  showBg();
+  let user = null;
+  try { user = (await Api.call('GET', '/api/auth/me')).user; } catch { /* sin sesión */ }
+  if (user) return Yak.firstToday() ? Yak.opening(() => mountApp(user)) : mountApp(user);
+  showBg(true);
 
   // Pantalla que muestra el código de recuperación una sola vez, antes de entrar a la app.
   function showRecoveryCode(user, code, recovered) {
@@ -147,6 +159,14 @@ const Api = (() => {
   }
 
   const afterAuth = ({ user, recoveryCode }, recovered) => (recoveryCode ? showRecoveryCode(user, recoveryCode, recovered) : start(user));
+
+  // Cambiar de diseño sin entrar. Lo que ya escribiste se queda.
+  const themeButton = (mode) => h('button', { class: 'theme-switch', type: 'button', id: 'auth-theme', onclick: () => {
+    const typed = ['name', 'email', 'code', 'password'].map((id) => [id, document.getElementById(id)?.value]);
+    Tema.toggle(); hideBg(); showBg(true); authScreen(mode);
+    typed.forEach(([id, v]) => { const e = document.getElementById(id); if (e && v) e.value = v; });
+    document.getElementById('auth-theme').focus();
+  } }, icon('tema'), Yak.edo() ? 'Diseño clásico' : 'Diseño yakuza');
 
   function authScreen(mode) {
     const isReg = mode === 'register';
@@ -182,7 +202,7 @@ const Api = (() => {
       form,
       h('div', { class: 'auth-links' },
         mode === 'login' ? h('button', { class: 'btn-ghost', onclick: () => authScreen('recover') }, 'Olvidé mi contraseña') : null,
-        document.documentElement.dataset.registro === 'cerrado' && !isReg && !isRec ? null : h('button', { class: 'btn-ghost', onclick: () => authScreen(isReg || isRec ? 'login' : 'register') }, isReg || isRec ? 'Volver a entrar' : 'Crear una cuenta nueva')))));
+        document.documentElement.dataset.registro === 'cerrado' && !isReg && !isRec ? null : h('button', { class: 'btn-ghost', onclick: () => authScreen(isReg || isRec ? 'login' : 'register') }, isReg || isRec ? 'Volver a entrar' : 'Crear una cuenta nueva'))), themeButton(mode)));
     Motion.auth(root.querySelector('.auth'));
     (isReg ? name : email).focus();
   }

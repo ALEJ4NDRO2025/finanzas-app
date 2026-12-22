@@ -11,6 +11,7 @@ const FinanzasUI = (() => {
   const PALETTE = ['#7c8cff', '#ffb35c', '#ff7eb6', '#4fc8f0', '#b99bff', '#f2d14c', '#5fd6b8', '#ff9f8a', '#a6dd5c', '#e79bff', '#9aa4b8'];
   // Tema de temporada: pigmentos tradicionales (índigo, ocre, ciruela, musgo…).
   const PALETTE_EDO = ['#7f9ce0', '#e0a04e', '#e0849f', '#6fbccd', '#ab93dc', '#dcbd4c', '#66c3a3', '#e8907a', '#a6c65c', '#cb8bcb', '#a0a3b3'];
+  const Y = () => (typeof Yak !== 'undefined' && Yak.on() ? Yak : null); // animaciones del tema yakuza, si están activas
   const edo = () => document.documentElement.dataset.theme === 'edo';
   const catColor = (c) => { const PAL = edo() ? PALETTE_EDO : PALETTE; if (CATS.ingreso.includes(c)) return '#34d39b'; const all = [...CATS.gasto, ...CATS.ingreso]; const i = all.indexOf(c); return PAL[(i >= 0 ? i : [...c].reduce((a, ch) => a + ch.charCodeAt(0), 0)) % PAL.length]; };
   const cop = (n) => '$ ' + Math.round(n).toLocaleString('es-CO');
@@ -128,7 +129,7 @@ const FinanzasUI = (() => {
   /* ---------- Movimiento (GSAP). Sin GSAP o con "reducir movimiento", todo aparece quieto. ---------- */
   const Motion = (() => {
     const g = () => window.gsap || null;
-    const ok = () => !!g() && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const ok = () => !!g() && !(edo() && typeof Yak !== 'undefined' && Yak.level() === 0) && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     const live = new Set();
     const keep = (t) => { live.add(t); return t; };
     return {
@@ -136,6 +137,7 @@ const FinanzasUI = (() => {
       // Entrada de una vista: bloques en cascada y luego las barras crecen desde su base.
       enter(view) {
         if (!ok() || !view) return;
+        if (Y()) { Yak.arrive(view); return; }
         const tl = keep(g().timeline({ defaults: { duration: 0.6, ease: 'expo.out' } }));
         tl.from(view.children, { y: 16, autoAlpha: 0, stagger: 0.06, clearProps: 'transform,opacity,visibility' })
           .from(view.querySelectorAll('.meter > span, .flowbar > span'), { scaleX: 0, transformOrigin: '0% 50%', duration: 0.9, stagger: 0.025 }, 0.12)
@@ -308,8 +310,9 @@ const FinanzasUI = (() => {
     const learnCustoms = (txs) => txs.forEach((t) => { if (!CATS[t.type].includes(t.category)) state.customs[t.type].add(t.category); });
     let busy = false;
 
-    async function act(fn, okMsg) {
-      try { await fn(); closeSheet(); if (okMsg) toast(okMsg); await render(); }
+    // after: efecto que se lanza cuando ya quedó guardado; no se espera.
+    async function act(fn, okMsg, after) {
+      try { const res = await fn(); closeSheet(); if (okMsg) toast(okMsg); after?.(res); await render(); }
       catch (e) { toast(e.message || 'No se pudo guardar'); }
     }
 
@@ -325,6 +328,20 @@ const FinanzasUI = (() => {
 
     // Sellos del tema de temporada: libro de cuentas, entradas y salidas, límite, propósito.
     const SEALS = { resumen: '帳', movimientos: '出入', presupuestos: '限', metas: '志' };
+    // Tema e intensidad de las animaciones. Quedan guardados en este dispositivo.
+    function lookForm() {
+      const seg = (label, list, cur, pick) => {
+        const box = h('div', { class: 'seg plain', role: 'group', 'aria-label': label }, list.map(([v, name]) => h('button', { type: 'button', 'data-v': v, 'aria-pressed': String(v === cur), onclick: () => {
+          box.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v))); pick(v);
+        } }, name)));
+        return h('div', { class: 'field' }, h('span', { class: 'field-label' }, label), box);
+      };
+      const lv = typeof Yak === 'undefined' ? null : seg('Animaciones', [['1', 'Brutal'], ['0.55', 'Media'], ['0', 'Quieta']], String(Yak.level()), (v) => { Yak.setLevel(v); render(); });
+      if (lv) lv.hidden = !edo();
+      return h('div', { class: 'look' },
+        seg('Diseño', [['edo', 'Yakuza'], ['clasico', 'Clásico']], edo() ? 'edo' : 'clasico', (v) => { if ((v === 'edo') !== edo()) opts.onTheme(); if (lv) lv.hidden = !edo(); render(); }), lv);
+    }
+
     function header() {
       const first = opts.userName ? opts.userName.split(' ')[0] : null;
       return h('header', { class: 'top' },
@@ -335,7 +352,7 @@ const FinanzasUI = (() => {
             h('strong', { 'aria-live': 'polite' }, monthName(state.month)),
             h('button', { class: 'icon-btn', 'aria-label': 'Mes siguiente', onclick: () => go({ month: shiftMonth(state.month, 1) }) }, icon('next'))),
           state.month !== thisMonth() ? h('button', { class: 'btn-ghost btn-sm today', onclick: () => go({ month: thisMonth() }) }, 'Hoy') : null,
-          opts.onTheme ? h('button', { class: 'btn-ghost icon-btn', id: 'theme-btn', 'aria-label': 'Tema de temporada', 'aria-pressed': String(edo()), title: edo() ? 'Volver al diseño clásico' : 'Tema de temporada', onclick: () => { opts.onTheme(); render(); } }, icon('tema')) : null,
+          opts.onTheme ? h('button', { class: 'btn-ghost icon-btn', id: 'theme-btn', 'aria-label': 'Apariencia', title: 'Apariencia', onclick: () => openSheet('Apariencia', lookForm()) }, icon('tema')) : null,
           opts.canInstall?.() ? h('button', { class: 'btn-ghost icon-btn', 'aria-label': 'Instalar la app', title: 'Instalar la app', onclick: opts.onInstall }, icon('install')) : null,
           opts.onLogout ? h('button', { class: 'btn-ghost icon-btn logout', 'aria-label': 'Salir', title: 'Salir', onclick: opts.onLogout }, icon('out')) : null));
     }
@@ -348,6 +365,18 @@ const FinanzasUI = (() => {
         state.goals = goals; state.pockets = pockets;
       } catch { /* se usa lo que ya había */ }
       openSheet(repeat ? 'Nuevo movimiento mensual' : 'Nuevo movimiento', txForm());
+    }
+
+    // La carta golpea la mesa; si con este gasto se pasó un límite, después se agrieta la pantalla.
+    async function celebrate(t) {
+      if (!Y()) return;
+      const dealt = Yak.deal(avatar(t.category, false), t.income);
+      if (t.income) return;
+      try {
+        const b = (await store.listBudgets(t.date.slice(0, 7))).find((x) => x.category === t.category);
+        const counts = b && (b.period !== 'semana' || (b.week.start <= t.date && t.date <= b.week.end));
+        if (counts && b.spent > b.limit_amount && b.spent - t.amount <= b.limit_amount) { await dealt; await Yak.broken(); toast(`Te pasaste en ${b.category} por ${cop(b.spent - b.limit_amount)}`); }
+      } catch { /* es solo un efecto */ }
     }
 
     function txForm() {
@@ -411,7 +440,8 @@ const FinanzasUI = (() => {
             act(async () => {
               const r = await store.addTx({ type: 'gasto', amount: value, category: goal.name, goal_id: goal.id, description: desc.value.trim(), date: date.value, ...extra() });
               closeSheet(true);
-              if (r?.goal) goalReport(r.goal, value);
+              const g = r?.goal; if (!g) return;
+              if (Y() && g.saved >= g.target && g.saved - value < g.target) Yak.goal(() => goalReport(g, value)); else goalReport(g, value);
             });
             return;
           }
@@ -419,7 +449,7 @@ const FinanzasUI = (() => {
           if (!category) { err.textContent = isGasto ? 'Escribe en qué gastaste.' : 'Escribe de dónde vino.'; err.hidden = false; other.focus(); return; }
           const label = category.charAt(0).toUpperCase() + category.slice(1);
           act(() => store.addTx({ type: state.txType, amount: value, category: label, description: desc.value.trim(), date: date.value, ...extra() }),
-            state.txType === 'gasto' ? 'Gasto registrado' : 'Ingreso registrado');
+            isGasto ? 'Gasto registrado' : 'Ingreso registrado', () => celebrate({ income: !isGasto, category: label, amount: value, date: date.value }));
         },
       },
         h('div', { class: 'field span' }, seg),
@@ -479,9 +509,11 @@ const FinanzasUI = (() => {
       const seg = (cls, v, label) => (v > 0 ? h('span', { class: cls, style: `transform:scaleX(1);flex-grow:${v / base}`, title: `${label}: ${cop(v)}` }) : null);
       const intEl = h('span', { class: 'int', 'data-count': String(Math.abs(Math.round(s.balance))), 'data-from': String(Math.abs(Math.round(state.shown ?? 0))) }, int(s.balance));
       state.nextShown = s.balance;
-      return h('section', { class: `hero${neg ? ' negative' : ''}`, 'aria-label': 'Disponible del mes' },
+      const art = edo() && typeof Yak !== 'undefined' ? h('div', { class: 'hero-art', 'aria-hidden': 'true' }) : null;
+      if (art) Yak.banner(art);
+      return h('section', { class: `hero${neg ? ' negative' : ''}`, 'aria-label': 'Disponible del mes' }, art,
         h('div', { class: 'hero-label' }, h('span', {}, `Disponible en ${monthOnly(state.month)}`), h('span', { class: 'hero-cur' }, 'COP')),
-        h('p', { class: 'hero-num num' }, neg ? h('span', { class: 'sign' }, '−') : null, h('span', { class: 'cur' }, '$'), intEl),
+        h('p', { class: 'hero-num num', style: `--n:${int(s.balance).length + (neg ? 1 : 0)}` }, neg ? h('span', { class: 'sign' }, '−') : null, h('span', { class: 'cur' }, '$'), intEl),
         h('p', { class: `hero-delta ${pct === null ? '' : neg ? 'down' : 'up'}` }, pct === null ? null : tri(!neg),
           pct === null ? 'Registra tu primer ingreso para ver cuánto ahorras'
             : neg ? 'Este mes salió más de lo que entró' : `Ahorras el ${Math.max(0, pct)}% de lo que entra`),
@@ -858,7 +890,7 @@ const FinanzasUI = (() => {
       amt.required = false;
       const left = Math.max(0, g.target - g.saved);
       const monthly = g.deadline && left ? `Ahorra ${cop(left / monthsLeft(g.deadline))} al mes para llegar a tiempo` : null;
-      const move = (sign) => { const v = digits(amt.value); if (!v) { amt.focus(); return toast('Escribe un valor'); } act(() => store.contribute(g.id, sign * v), sign > 0 ? 'Aporte guardado' : 'Retiro guardado'); };
+      const move = (sign) => { const v = digits(amt.value); if (!v) { amt.focus(); return toast('Escribe un valor'); } act(() => store.contribute(g.id, sign * v), sign > 0 ? 'Aporte guardado' : 'Retiro guardado', () => { if (sign > 0 && g.saved < g.target && g.saved + v >= g.target) Y()?.goal(); }); };
       return h('article', { class: `goal-card${pct >= 1 ? ' done' : ''}` },
         h('div', { class: 'budget-head' }, h('h3', {}, g.name),
           h('div', { class: 'budget-tags' }, pct >= 1 ? h('span', { class: 'chip ok' }, 'Cumplida') : null,
@@ -924,10 +956,11 @@ const FinanzasUI = (() => {
     const shell = (body, { enter = false, loading = false } = {}) => {
       Motion.killAll();
       const view = h('main', { class: `view view-${state.tab}`, id: 'view', 'aria-busy': loading ? 'true' : null, 'aria-label': loading ? 'Cargando' : null }, ...body);
-      root.replaceChildren(h('div', { class: 'app' }, nav(), h('div', { class: 'main' }, header(), view)));
+      root.replaceChildren(h('div', { class: 'app' }, h('span', { class: 'big-kanji', 'aria-hidden': 'true' }, SEALS[state.tab].at(0)), nav(), h('div', { class: 'main' }, header(), view)));
+      if (typeof Yak !== 'undefined') Yak.cut(); // si venía de otra sección, la parte en dos
       if (loading) return;
       if (enter) Motion.enter(view);
-      view.querySelectorAll('[data-count]').forEach((el) => Motion.count(el, enter ? 0 : Number(el.dataset.from), Number(el.dataset.count), int));
+      view.querySelectorAll('[data-count]').forEach((el) => Motion.count(el, enter ? (Y() ? Number(el.dataset.count) : 0) : Number(el.dataset.from), Number(el.dataset.count), int));
       Motion.ticker(view.querySelector('.ticker'));
       if ('nextShown' in state) { state.shown = state.nextShown; delete state.nextShown; }
     };
@@ -955,11 +988,11 @@ const FinanzasUI = (() => {
         if (pending) { const next = pending; pending = null; render(next); }
       }
     }
-    function go(changes) { Object.assign(state, changes); render({ skeleton: true }); }
+    function go(changes) { if (changes.tab) Y()?.capture(root); Object.assign(state, changes); render({ skeleton: true }); }
     store.onChange?.(() => render());
     render({ skeleton: true, now: true });
     return { render };
   }
 
-  return { mount, h, toast, logo, Motion, splitWeek, weeksOfMonth, referenceWeek };
+  return { mount, h, icon, toast, logo, Motion, splitWeek, weeksOfMonth, referenceWeek };
 })();

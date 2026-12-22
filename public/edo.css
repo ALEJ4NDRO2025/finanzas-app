@@ -2,6 +2,7 @@
    carmesí. Los movimientos son cartas hanafuda y cada sección lleva su sello. Todo cuelga de [data-theme="edo"]: quitarlo devuelve el clásico. */
 @font-face { font-family: Kaisei; font-weight: 400 600; font-display: swap; src: url(/edo/kaisei-500.woff2) format("woff2"); }
 @font-face { font-family: Kaisei; font-weight: 601 900; font-display: swap; src: url(/edo/kaisei-800.woff2) format("woff2"); }
+@font-face { font-family: Dela; font-display: swap; src: url(/edo/dela.woff2) format("woff2"); }
 @font-face { font-family: Boku; font-display: swap; src: url(/edo/boku.woff2) format("woff2"); }
 
 [data-theme="edo"] {
@@ -56,11 +57,11 @@
 [data-theme="edo"] .tk { font-size: .9rem; }
 [data-theme="edo"] .tk-name { font-family: var(--sans); letter-spacing: 0; text-transform: none; font-size: .82rem; }
 
-/* Disponible: la lámina va arriba, como un rollo pintado; el número debajo, sin nada detrás */
+/* Disponible: el dragón nada arriba; el número queda debajo, sin nada detrás */
 [data-theme="edo"] .hero { grid-template-rows: minmax(118px, 1fr); }
-[data-theme="edo"] .hero::before {
-  content: ""; min-height: 100%; margin: -22px -20px 4px; border-bottom: 2px solid var(--gold);
-  align-self: stretch; background: #07080c url(/edo/dragon-banda.svg) 50% 100% / cover no-repeat;
+[data-theme="edo"] :is(.hero-art, .hero:not(:has(.hero-art))::before) {
+  content: ""; display: block; position: relative; overflow: hidden; min-height: 100%; margin: -22px -20px 4px; align-self: stretch;
+  background: #07080c url(/edo/fondo-banda.svg) 50% 100% / cover no-repeat; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), 0 100%);
 }
 [data-theme="edo"] .hero-num { font-weight: 800; letter-spacing: -.01em; }
 [data-theme="edo"] .hero-num .cur { color: var(--gold); }
@@ -80,31 +81,96 @@
 /* Meta cumplida: sello de "saldado" */
 [data-theme="edo"] .goal-card.done { position: relative; border-color: var(--gold); }
 [data-theme="edo"] .goal-card.done::after {
-  content: "済" / ""; position: absolute; right: 18px; top: 110px; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; rotate: -12deg;
-  border: 2.5px solid var(--accent); color: #e2566a; font: 400 30px/1 Boku, serif; pointer-events: none; background: var(--surface);
+  content: "済" / ""; position: absolute; right: 18px; bottom: 66px; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; rotate: -12deg;
+  border: 2.5px solid var(--accent); color: #e2566a; font: 400 26px/1 Boku, serif; pointer-events: none; background: var(--surface);
 }
 [data-theme="edo"] :is(.sheet, .report) { border-radius: 8px 8px 0 0; border-top: 3px solid var(--gold); }
 [data-theme="edo"] .report { border-radius: 8px; }
 
 /* Acceso */
 [data-theme="edo"] :is(.auth-video, .bg-toggle) { display: none; }
-[data-theme="edo"] .auth-bg { background: #07080c url(/edo/dragon-noche-v.svg) 50% 100% / cover no-repeat; }
+[data-theme="edo"] .auth-bg { background: #07080c url(/edo/fondo-v.svg) 50% 100% / cover no-repeat; }
 [data-theme="edo"] .auth-veil { background: none; }
 [data-theme="edo"] .auth-wrap { align-content: start; } /* deja ver el dragón debajo */
 [data-theme="edo"] .auth { background: #11151e; border: 1px solid var(--line-2); border-top: 3px solid var(--gold); border-radius: 6px; -webkit-backdrop-filter: none; backdrop-filter: none; }
 [data-theme="edo"] .auth h1 { font-size: 2.1rem; letter-spacing: 0; }
 @media (min-width: 900px) {
-  [data-theme="edo"] .hero::before { background-position: 50% 22%; }
   [data-theme="edo"] h1 { font-size: 2.1rem; }
-  [data-theme="edo"] .auth-bg { background-image: url(/edo/dragon-noche-h.svg); }
+  [data-theme="edo"] .auth-bg { background-image: url(/edo/fondo-h.svg); }
   [data-theme="edo"] .auth-wrap { align-content: center; justify-items: start; padding-left: 8vw; padding-bottom: 24px; }
   [data-theme="edo"] .tab[aria-selected="true"]::before { background: var(--gold); }
   [data-theme="edo"] .tab .tab-ic { background: none !important; }
   [data-theme="edo"] .tab[aria-selected="true"] .tab-ic { color: var(--gold); }
   [data-theme="edo"] .sheet { border-radius: 0; border-top: 0; border-left: 3px solid var(--gold); }
 }
-@media (min-width: 640px) { [data-theme="edo"] .hero::before { margin: -28px -28px 6px; } }
+@media (min-width: 640px) { [data-theme="edo"] :is(.hero-art, .hero:not(:has(.hero-art))::before) { margin: -28px -28px 6px; } }
 @media (max-width: 370px) { [data-theme="edo"] :is(.avatar, .sk-avatar) { width: 32px; height: 44px; } }
 /* Logo: tres garras de dragón (las tres velas del clásico) */
 [data-theme="edo"] .logo .claw { fill: var(--gold); }
 [data-theme="edo"] .logo .claw.mid { fill: #d3354a; }
+
+/* ---------- Versión agresiva: letra pesada y cortes en diagonal ---------- */
+[data-theme="edo"] :is(h1, h2, h3, .month strong, .btn-primary, .seg button) { font-family: Dela, Impact, sans-serif; font-weight: 400; }
+[data-theme="edo"] :is(.tx-amount, .pocket-left, .budget-spent, .budget-pct, .hero-num, .field-amount input, .report-ring span) { font-family: Dela, Impact, sans-serif; font-weight: 400; letter-spacing: -.02em; }
+[data-theme="edo"] h1 { font-size: 1.5rem; }
+[data-theme="edo"] h2 { font-size: 1.05rem; }
+[data-theme="edo"] h3 { font-size: .98rem; }
+[data-theme="edo"] .page-head h2 { font-size: 1.35rem; }
+[data-theme="edo"] .month strong { font-size: .92rem; }
+[data-theme="edo"] .tx-amount { font-size: .92rem; }
+[data-theme="edo"] :is(.pocket-left, .budget-spent) { font-size: 1.32rem; }
+[data-theme="edo"] .btn-sm { font-size: .84rem; }
+[data-theme="edo"] .hero-num { font-size: clamp(1.7rem, calc(112vw / var(--n, 9)), 3.1rem); line-height: 1.05; flex-wrap: nowrap; }
+[data-theme="edo"] .btn-primary { box-shadow: none; clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+[data-theme="edo"] .add-btn { clip-path: polygon(12% 0, 100% 0, 88% 100%, 0 100%); border-radius: 0; }
+[data-theme="edo"] :is(.panel, .hero) { border: 0; clip-path: polygon(0 0, 100% 9px, 100% 100%, 0 calc(100% - 9px)); padding-bottom: 28px; }
+[data-theme="edo"] .hero { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 calc(100% - 9px)); }
+[data-theme="edo"] :is(.budget, .goal-card, .pocket) { border: 0; clip-path: polygon(0 0, 100% 7px, 100% 100%, 0 calc(100% - 7px)); padding-bottom: 24px; }
+[data-theme="edo"] .goal-card.done { background: linear-gradient(100deg, #2a2417, var(--surface) 70%); }
+[data-theme="edo"] .meter { height: 11px; transform: skewX(-24deg); }
+[data-theme="edo"] .meter.thin { height: 7px; }
+[data-theme="edo"] .flowbar { height: 14px; transform: skewX(-24deg); }
+[data-theme="edo"] .big-kanji { display: block; position: fixed; z-index: -1; right: -60px; bottom: 60px; font: 400 340px/1 Boku, serif; color: #141926; pointer-events: none; user-select: none; }
+[data-theme="edo"] .field-label { font-size: .84rem; color: var(--muted); font-weight: 500; }
+[data-theme="edo"] .auth { border: 0; border-top: 4px solid var(--gold); clip-path: polygon(0 0, 100% 12px, 100% 100%, 0 calc(100% - 14px)); padding-bottom: 36px; }
+@media (max-width: 899px) {
+  [data-theme="edo"] .rail { border-top: 2px solid var(--gold); padding-top: 0; }
+  [data-theme="edo"] .tab { min-height: 60px; border-radius: 0; }
+  [data-theme="edo"] .tab[aria-selected="true"] { background: var(--accent); clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+  [data-theme="edo"] .tab[aria-selected="true"] .tab-ic { background: none; }
+  [data-theme="edo"] .tab span { letter-spacing: -.035em; }
+}
+@media (min-width: 900px) {
+  [data-theme="edo"] h1 { font-size: 1.9rem; }
+  [data-theme="edo"] .hero-num { font-size: clamp(2.4rem, calc(48vw / var(--n, 9)), 4.4rem); }
+  [data-theme="edo"] .tab[aria-selected="true"] { background: var(--accent); clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
+  [data-theme="edo"] .tab[aria-selected="true"]::before { display: none; }
+  [data-theme="edo"] .tab[aria-selected="true"] .tab-ic { color: var(--accent-ink); }
+  [data-theme="edo"] .add-btn { clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
+  [data-theme="edo"] .big-kanji { font-size: 560px; right: -40px; bottom: -40px; }
+}
+
+/* ---------- Dragón y efectos (public/yakuza.js) ---------- */
+:is(.hero-art, .auth-bg, .yk-open) > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.yk-waves { position: absolute; left: 50%; bottom: 0; width: max(100%, 460px); aspect-ratio: 900 / 240; translate: -50% 62%; background: url(/edo/olas.svg) 50% 0 / 100% auto no-repeat; }
+:is(.auth-bg, .yk-open) > .yk-waves { translate: -50% 26%; width: max(100%, 520px); }
+.yk-open { position: fixed; inset: 0; z-index: 70; overflow: hidden; pointer-events: none; background: #07080c url(/edo/fondo-v.svg) 50% 100% / cover no-repeat; }
+.auth-bg.yk-over { z-index: 70; pointer-events: none; }
+.yk-fx { position: fixed; inset: 0; z-index: 80; overflow: hidden; pointer-events: none; }
+.yk-parts, .yk-crack { position: absolute; inset: 0; width: 100%; height: 100%; }
+.yk-flash, .yk-shade { position: absolute; inset: 0; opacity: 0; }
+.yk-shade { background: #07080c; }
+.yk-ink { position: absolute; width: 300px; height: 300px; }
+.yk-half { position: absolute; inset: 0; overflow: hidden; background: var(--bg); will-change: transform; }
+.yk-half-0 { clip-path: polygon(0 0, 100% 0, 100% 34.5%, 0 65.5%); }
+.yk-half-1 { clip-path: polygon(0 65.5%, 100% 34.5%, 100% 100%, 0 100%); }
+.yk-blade { position: absolute; left: -30vw; top: 50%; width: 160vw; height: 5px; margin-top: -2px; background: linear-gradient(90deg, transparent, #d9b25f 12%, #fff 50%, #d9b25f 88%, transparent); }
+.yk-stamp { position: absolute; left: 50%; top: 42%; width: 210px; height: 210px; margin: -105px 0 0 -105px; border: 9px solid #e3243f; color: #e3243f; font: 400 160px/190px Boku, serif; text-align: center; rotate: -12deg; }
+.yk-stamp.gold { border-radius: 50%; border-color: #d9b25f; color: #d9b25f; }
+.yk-card { position: absolute; left: 50%; top: 42%; width: 150px; height: 212px; margin: -106px 0 0 -75px; }
+[data-theme="edo"] .yk-card .avatar { width: 150px; height: 212px; border-width: 9px; border-radius: 10px; padding-bottom: 34px; font-size: 5rem; box-shadow: 0 24px 50px #000; }
+[data-theme="edo"] .yk-card .avatar .ic { width: 82px; height: 82px; }
+@media (min-width: 900px) { .yk-open { background-image: url(/edo/fondo-h.svg); } .auth-bg > .yk-waves, .yk-open > .yk-waves { translate: -50% 55%; } }
+@media (max-width: 480px) { [data-theme="edo"] .goal-card.done::after { bottom: 110px; } }
+[data-theme="edo"] .goal-card h3 { font-size: .9rem; }
+@media (min-width: 900px) { [data-theme="edo"] .add-btn { font-size: .86rem; padding: 0 14px; } }
