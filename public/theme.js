@@ -8,8 +8,9 @@ const Tema = (() => {
     if (t === 'edo') root.dataset.theme = 'edo'; else delete root.dataset.theme;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'edo' ? '#0a0c12' : '#0d1017');
     // El logo sigue al tema también en la pestaña y en el ícono con que se instala la app.
+    // El HTML ya trae el de temporada, que es el que revisa el celular para actualizar el ícono instalado.
     const v = t === 'edo' ? '-edo' : '';
-    document.querySelector('link[rel="manifest"]')?.setAttribute('href', `/manifest${v}.webmanifest`);
+    document.querySelector('link[rel="manifest"]')?.setAttribute('href', `/manifest${v ? '' : '-clasico'}.webmanifest`);
     document.querySelector('link[rel="icon"]')?.setAttribute('href', `/icons/icon${v}-192.png`);
     document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute('href', `/icons/apple-touch-icon${v}.png`);
   }
