@@ -87,6 +87,25 @@ function CREATE_EXTRA() {
     UNIQUE (user_id, name COLLATE NOCASE)
   );`);
   if (!tcols.includes('pocket_id')) db.exec('ALTER TABLE transactions ADD COLUMN pocket_id INTEGER REFERENCES pockets(id) ON DELETE SET NULL');
+  // Movimientos que se repiten cada mes. next_month: el próximo mes que falta anotar.
+  // Si se borra la meta, también la repetición (si no, seguiría saliendo como un gasto normal).
+  db.exec(`CREATE TABLE IF NOT EXISTS recurring (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    type TEXT NOT NULL CHECK (type IN ('ingreso','gasto')),
+    amount INTEGER NOT NULL CHECK (amount > 0),
+    category TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    day INTEGER NOT NULL CHECK (day BETWEEN 1 AND 31),
+    goal_id INTEGER REFERENCES goals(id) ON DELETE CASCADE,
+    pocket_id INTEGER REFERENCES pockets(id) ON DELETE SET NULL,
+    next_month TEXT NOT NULL,
+    active INTEGER NOT NULL DEFAULT 1
+  );
+  CREATE INDEX IF NOT EXISTS idx_recurring_user ON recurring(user_id);`);
+  if (!tcols.includes('recurring_id')) db.exec('ALTER TABLE transactions ADD COLUMN recurring_id INTEGER REFERENCES recurring(id) ON DELETE SET NULL');
+  if (!tcols.includes('recurring_month')) db.exec('ALTER TABLE transactions ADD COLUMN recurring_month TEXT');
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_tx_recurring ON transactions(recurring_id, recurring_month)');
   // Presupuestos: 'mes' (un límite para el mes) o 'semana' (un límite por semana que se repite desde ese mes).
   const bcols = db.prepare('PRAGMA table_info(budgets)').all().map((c) => c.name);
   if (!bcols.includes('period')) db.exec("ALTER TABLE budgets ADD COLUMN period TEXT NOT NULL DEFAULT 'mes'");

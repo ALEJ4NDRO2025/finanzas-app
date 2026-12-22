@@ -417,3 +417,78 @@ describe('Administración', () => {
     } finally { delete process.env.REGISTRATION_CLOSED; }
   });
 });
+
+describe('Movimientos que se repiten', () => {
+  const db = require('../src/db');
+  const { dateIn, upcomingMonth, runDue } = require('../src/utils/recurring');
+  let c; let uid;
+  const day1 = `${new Date().getUTCFullYear() + 1}-01-31`; // fecha futura: nada se genera durante la prueba de la API
+  const year = Number(day1.slice(0, 4));
+  const list = async () => (await c.agent.get('/api/recurring')).body.recurring;
+  const dates = (id) => db.prepare('SELECT date FROM transactions WHERE recurring_id = ? ORDER BY date').all(id).map((r) => r.date);
+  const run = (today) => runDue(uid, () => null, today);
+  before(async () => {
+    c = await client();
+    uid = (await c.send('post', '/api/auth/register', { name: 'Repite', email: 'repite@x.co', password: PASS })).body.user.id;
+  });
+
+  test('fechas: meses cortos y sin rellenar el pasado', () => {
+    assert.equal(dateIn('2027-02', 31), '2027-02-28');
+    assert.equal(dateIn('2028-02', 30), '2028-02-29');
+    assert.equal(upcomingMonth('2026-10', 5, '2026-12-22'), '2027-01');
+    assert.equal(upcomingMonth('2026-10', 22, '2026-12-22'), '2026-12');
+  });
+
+  test('se anota solo, se pone al día y nunca se duplica', async () => {
+    const r = await c.send('post', '/api/transactions', { type: 'gasto', amount: 50000, category: 'Plan celular', date: day1, repeat: true });
+    assert.equal(r.status, 201);
+    const id = r.body.transaction.recurring_id;
+    assert.deepEqual(dates(id), [day1]);
+    assert.equal((await list())[0].next_date.slice(0, 7), `${year}-02`);
+    assert.equal(run(`${year}-02-15`), 0); // aún no toca
+    assert.equal(run(`${year}-04-30`), 3); // tres meses sin abrir la app: feb, mar y abr
+    assert.equal(run(`${year}-04-30`), 0);
+    assert.equal(dates(id).length, 4);
+    assert.ok(dates(id).includes(`${year}-04-30`));
+    // borrar uno anotado no lo vuelve a crear
+    db.prepare('DELETE FROM transactions WHERE recurring_id = ? AND date = ?').run(id, `${year}-03-31`);
+    assert.equal(run(`${year}-04-30`), 0);
+  });
+
+  test('editar, pausar y borrar sin tocar lo anotado', async () => {
+    const [r] = await list();
+    assert.equal((await c.send('patch', `/api/recurring/${r.id}`, { amount: 60000, day: 5 })).body.recurring.amount, 60000);
+    assert.equal((await c.send('patch', `/api/recurring/${r.id}`, { day: 32 })).status, 400);
+    await c.send('patch', `/api/recurring/${r.id}`, { active: false });
+    assert.equal(run(`${year}-08-10`), 0);
+    const n = db.prepare('SELECT COUNT(*) AS n FROM transactions WHERE user_id = ?').get(uid).n;
+    assert.equal((await c.send('delete', `/api/recurring/${r.id}`)).status, 204);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM transactions WHERE user_id = ?').get(uid).n, n);
+  });
+
+  test('nadie toca los de otra persona', async () => {
+    const id = (await c.send('post', '/api/transactions', { type: 'ingreso', amount: 1, category: 'Salario', date: day1, repeat: true })).body.transaction.recurring_id;
+    const o = await client();
+    await o.send('post', '/api/auth/register', { name: 'Ajeno', email: 'ajeno@x.co', password: PASS });
+    assert.equal((await o.send('patch', `/api/recurring/${id}`, { amount: 5 })).status, 404);
+    assert.equal((await o.send('delete', `/api/recurring/${id}`)).status, 404);
+    assert.equal((await o.agent.get('/api/recurring')).body.recurring.length, 0);
+  });
+
+  test('borrar la meta también quita su repetición', async () => {
+    const g = (await c.send('post', '/api/goals', { name: 'Moto', target: 100 })).body.goal;
+    await c.send('post', '/api/transactions', { type: 'gasto', amount: 10, category: 'x', goal_id: g.id, date: day1, repeat: true });
+    const n = (await list()).length;
+    await c.send('delete', `/api/goals/${g.id}`);
+    assert.equal((await list()).length, n - 1);
+  });
+});
+
+describe('App instalable', () => {
+  test('manifest, íconos y service worker', async () => {
+    const m = await request(app).get('/manifest.webmanifest');
+    assert.match(m.headers['content-type'], /manifest\+json/);
+    for (const i of JSON.parse(m.text ?? m.body).icons) assert.equal((await request(app).get(i.src)).status, 200);
+    assert.equal((await request(app).get('/sw.js')).headers['cache-control'], 'no-cache');
+  });
+});

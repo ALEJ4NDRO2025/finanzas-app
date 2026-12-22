@@ -44,6 +44,9 @@ const Api = (() => {
     listTx: async (m) => (await call('GET', `/api/transactions?month=${m}`)).transactions,
     addTx: (t) => call('POST', '/api/transactions', t.pocket_id ? { ...t, pocket_id: Number(t.pocket_id) } : t),
     deleteTx: (id) => call('DELETE', `/api/transactions/${id}`),
+    listRecurring: async () => (await call('GET', '/api/recurring')).recurring,
+    updateRecurring: (id, changes) => call('PATCH', `/api/recurring/${id}`, changes),
+    deleteRecurring: (id) => call('DELETE', `/api/recurring/${id}`),
     listBudgets: async (m) => (await call('GET', `/api/budgets?month=${m}`)).budgets,
     setBudget: (b) => call('PUT', '/api/budgets', b),
     deleteBudget: (id) => call('DELETE', `/api/budgets/${id}`),
@@ -64,6 +67,15 @@ const Api = (() => {
 (async () => {
   const { h, mount, logo, Motion } = FinanzasUI;
   const root = document.getElementById('app');
+
+  // App instalable: el service worker solo guarda la pantalla "sin conexión", nunca datos ni respuestas de la API.
+  navigator.serviceWorker?.register('/sw.js').catch(() => {});
+  // Chrome avisa cuando se puede instalar; en ese momento aparece el botón en la cabecera.
+  let installEvent = null;
+  let ui = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; ui?.render(); });
+  window.addEventListener('appinstalled', () => { installEvent = null; ui?.render(); });
+
   await Api.call('GET', '/api/auth/csrf');
 
   // Video de fondo solo en las pantallas de acceso. Silenciado, en bucle y con botón de pausa.
@@ -91,8 +103,14 @@ const Api = (() => {
   function hideBg() { bg?.toggle.remove(); bg?.remove(); bg = null; }
 
   const start = (user) => { hideBg(); return mountApp(user); };
-  const mountApp = (user) => mount(root, Api.store, {
+  const mountApp = (user) => ui = mount(root, Api.store, {
     userName: user.name,
+    canInstall: () => !!installEvent,
+    onInstall: async () => {
+      const e = installEvent; installEvent = null;
+      await e?.prompt();
+      ui.render();
+    },
     onLogout: async () => { await Api.call('POST', '/api/auth/logout'); location.reload(); },
   });
 

@@ -49,8 +49,10 @@ app.get(['/', '/index.html'], sendIndex);
 app.use(express.static(PUBLIC, {
   index: false,
   setHeaders(res, filePath, stat) {
-    const media = /[\\/]media[\\/]/.test(filePath);
-    res.setHeader('Cache-Control', media ? 'public, max-age=604800' : 'public, max-age=31536000, immutable');
+    const media = /[\\/](media|icons)[\\/]/.test(filePath);
+    // Sin versión en la URL: siempre se revalidan para que los cambios lleguen.
+    const fresh = /(sw\.js|offline\.(html|css)|\.webmanifest)$/.test(filePath);
+    res.setHeader('Cache-Control', fresh ? 'no-cache' : media ? 'public, max-age=604800' : 'public, max-age=31536000, immutable');
   },
 }));
 app.use(notFound);

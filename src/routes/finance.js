@@ -5,6 +5,7 @@ const db = require('../db');
 const ApiError = require('../utils/ApiError');
 const validate = require('../middlewares/validate');
 const { splitWeek, weeksOfMonth, referenceWeek } = require('../utils/periods');
+const { nextMonth, dateIn, upcomingMonth, runDue } = require('../utils/recurring');
 
 const router = express.Router();
 
@@ -33,6 +34,7 @@ const txBody = z.object({
   goal_id: z.coerce.number().int().positive().optional(),
   pocket_id: z.coerce.number().int().positive().optional(),
 }).strict();
+const newTxBody = txBody.extend({ repeat: z.boolean().default(false) }).strict(); // repeat: también cada mes, ese mismo día
 
 /* ---------- Bolsillos ---------- */
 // Cada usuario arranca con Sostenimiento y Ahorro. Sus movimientos sin bolsillo se reparten con las
@@ -78,7 +80,11 @@ function ensurePockets(userId) {
     seeded.add(userId);
   } catch (e) { db.exec('ROLLBACK'); throw e; }
 }
-router.use((req, res, next) => { ensurePockets(req.userId); next(); });
+router.use((req, res, next) => {
+  ensurePockets(req.userId);
+  runDue(req.userId, (t) => defaultPocketId(t, listPockets(req.userId)));
+  next();
+});
 
 function pocketFor(t, userId) {
   if (t.pocket_id) { ownOr404('pockets', t.pocket_id, userId); return t.pocket_id; }
@@ -125,6 +131,7 @@ router.delete('/pockets/:id', validate({
   }
   db.exec('BEGIN');
   try {
+    if (moveTo) db.prepare('UPDATE recurring SET pocket_id = ? WHERE pocket_id = ? AND user_id = ?').run(moveTo, id, req.userId);
     if (used) db.prepare('UPDATE transactions SET pocket_id = ? WHERE pocket_id = ? AND user_id = ?').run(moveTo, id, req.userId);
     db.prepare('DELETE FROM pockets WHERE id = ? AND user_id = ?').run(id, req.userId);
     db.exec('COMMIT');
@@ -157,17 +164,33 @@ router.get('/transactions', validate({
 }), (req, res) => {
   const { month: m = currentMonth(), type } = req.valid.query;
   const rows = type
-    ? db.prepare('SELECT id, type, amount, category, description, date, goal_id, pocket_id FROM transactions WHERE user_id = ? AND substr(date,1,7) = ? AND type = ? ORDER BY date DESC, id DESC').all(req.userId, m, type)
-    : db.prepare('SELECT id, type, amount, category, description, date, goal_id, pocket_id FROM transactions WHERE user_id = ? AND substr(date,1,7) = ? ORDER BY date DESC, id DESC').all(req.userId, m);
+    ? db.prepare('SELECT id, type, amount, category, description, date, goal_id, pocket_id, recurring_id FROM transactions WHERE user_id = ? AND substr(date,1,7) = ? AND type = ? ORDER BY date DESC, id DESC').all(req.userId, m, type)
+    : db.prepare('SELECT id, type, amount, category, description, date, goal_id, pocket_id, recurring_id FROM transactions WHERE user_id = ? AND substr(date,1,7) = ? ORDER BY date DESC, id DESC').all(req.userId, m);
   res.json({ transactions: rows });
 });
 
-router.post('/transactions', validate({ body: txBody }), (req, res) => {
-  const t = linkGoal(req.valid.body, req.userId);
+router.post('/transactions', validate({ body: newTxBody }), (req, res) => {
+  const { repeat, ...body } = req.valid.body;
+  const t = linkGoal(body, req.userId);
   t.pocket_id = pocketFor(t, req.userId);
-  const { lastInsertRowid } = db.prepare('INSERT INTO transactions (user_id, type, amount, category, description, date, goal_id, pocket_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(req.userId, t.type, t.amount, t.category, t.description, t.date, t.goal_id, t.pocket_id);
-  res.status(201).json({ transaction: { id: Number(lastInsertRowid), ...t }, goal: t.goal_id ? goalProgress(t.goal_id, req.userId) : undefined });
+  let id; let recurringId = null;
+  db.exec('BEGIN');
+  try {
+    if (repeat) {
+      const n = db.prepare('SELECT COUNT(*) AS n FROM recurring WHERE user_id = ?').get(req.userId).n;
+      if (n >= MAX_RECURRING) throw new ApiError(400, `Puedes tener hasta ${MAX_RECURRING} movimientos que se repiten`);
+      const dayNum = Number(t.date.slice(8));
+      // Este movimiento cuenta para su mes; lo automático empieza después y nunca rellena meses pasados.
+      recurringId = Number(db.prepare(`INSERT INTO recurring (user_id, type, amount, category, description, day, goal_id, pocket_id, next_month)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(req.userId, t.type, t.amount, t.category, t.description, dayNum, t.goal_id, t.pocket_id, upcomingMonth(nextMonth(t.date.slice(0, 7)), dayNum)).lastInsertRowid);
+    }
+    id = Number(db.prepare(`INSERT INTO transactions (user_id, type, amount, category, description, date, goal_id, pocket_id, recurring_id, recurring_month)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(req.userId, t.type, t.amount, t.category, t.description, t.date, t.goal_id, t.pocket_id, recurringId, recurringId && t.date.slice(0, 7)).lastInsertRowid);
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+  res.status(201).json({ transaction: { id, ...t, recurring_id: recurringId }, goal: t.goal_id ? goalProgress(t.goal_id, req.userId) : undefined });
 });
 
 router.put('/transactions/:id', validate({ ...idParam, body: txBody }), (req, res) => {
@@ -182,6 +205,36 @@ router.put('/transactions/:id', validate({ ...idParam, body: txBody }), (req, re
 router.delete('/transactions/:id', validate(idParam), (req, res) => {
   ownOr404('transactions', req.valid.params.id, req.userId);
   db.prepare('DELETE FROM transactions WHERE id = ? AND user_id = ?').run(req.valid.params.id, req.userId);
+  res.status(204).end();
+});
+
+/* ---------- Movimientos que se repiten cada mes ---------- */
+const MAX_RECURRING = 50;
+const shapeRecurring = (r) => ({
+  id: r.id, type: r.type, amount: r.amount, category: r.category, description: r.description, day: r.day,
+  goal_id: r.goal_id, pocket_id: r.pocket_id, active: !!r.active, next_date: r.active ? dateIn(r.next_month, r.day) : null,
+});
+
+router.get('/recurring', (req, res) => {
+  res.json({ recurring: db.prepare('SELECT * FROM recurring WHERE user_id = ? ORDER BY active DESC, day, id').all(req.userId).map(shapeRecurring) });
+});
+
+// Cambia el valor o el día, pausa o reanuda. Lo ya anotado no se toca.
+router.patch('/recurring/:id', validate({
+  ...idParam, body: z.object({ amount: money, day: z.number().int().min(1).max(31), active: z.boolean() }).partial().strict(),
+}), (req, res) => {
+  const old = ownOr404('recurring', req.valid.params.id, req.userId);
+  const r = { ...old, ...req.valid.body };
+  // Al reanudar no se rellenan los meses que estuvo en pausa.
+  if (r.active && !old.active) r.next_month = upcomingMonth(r.next_month, r.day);
+  db.prepare('UPDATE recurring SET amount = ?, day = ?, active = ?, next_month = ? WHERE id = ? AND user_id = ?')
+    .run(r.amount, r.day, r.active ? 1 : 0, r.next_month, r.id, req.userId);
+  res.json({ recurring: shapeRecurring(r) });
+});
+
+router.delete('/recurring/:id', validate(idParam), (req, res) => {
+  ownOr404('recurring', req.valid.params.id, req.userId);
+  db.prepare('DELETE FROM recurring WHERE id = ? AND user_id = ?').run(req.valid.params.id, req.userId);
   res.status(204).end();
 });
 

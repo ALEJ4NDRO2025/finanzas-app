@@ -77,6 +77,7 @@ const FinanzasUI = (() => {
     prev: ['M15 6l-6 6 6 6'],
     next: ['M9 6l6 6-6 6'],
     out: ['M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4', 'M10 16l-4-4 4-4', 'M6 12h10'],
+    install: ['M12 4v11', 'M7.5 10.5 12 15l4.5-4.5', 'M5 20h14'],
     copy: ['M9 9h10v10H9z', 'M5 15V5h10'],
   };
   const icon = (name, cls = 'ic') => {
@@ -303,16 +304,18 @@ const FinanzasUI = (() => {
             h('strong', { 'aria-live': 'polite' }, monthName(state.month)),
             h('button', { class: 'icon-btn', 'aria-label': 'Mes siguiente', onclick: () => go({ month: shiftMonth(state.month, 1) }) }, icon('next'))),
           state.month !== thisMonth() ? h('button', { class: 'btn-ghost btn-sm', onclick: () => go({ month: thisMonth() }) }, 'Hoy') : null,
+          opts.canInstall?.() ? h('button', { class: 'btn-ghost icon-btn', 'aria-label': 'Instalar la app', title: 'Instalar la app', onclick: opts.onInstall }, icon('install')) : null,
           opts.onLogout ? h('button', { class: 'btn-ghost icon-btn logout', 'aria-label': 'Salir', title: 'Salir', onclick: opts.onLogout }, icon('out')) : null));
     }
 
     /* ---------- Registrar movimiento (en la hoja) ---------- */
-    async function openTx() {
+    async function openTx(e, repeat = false) {
+      state.txRepeat = repeat;
       try {
         const [goals, pockets] = await Promise.all([store.listGoals(), store.listPockets()]);
         state.goals = goals; state.pockets = pockets;
       } catch { /* se usa lo que ya había */ }
-      openSheet('Nuevo movimiento', txForm());
+      openSheet(repeat ? 'Nuevo movimiento mensual' : 'Nuevo movimiento', txForm());
     }
 
     function txForm() {
@@ -346,6 +349,21 @@ const FinanzasUI = (() => {
         suggestPocket();
       });
       suggestPocket();
+      // Repetir cada mes: se anota este y, desde el mes siguiente, la app anota los demás.
+      const repeat = store.listRecurring ? h('input', { type: 'checkbox', id: 'tx-repeat' }) : null;
+      const repeatHint = h('p', { class: 'hint', id: 'tx-repeat-hint' });
+      const syncRepeat = () => {
+        state.txRepeat = repeat.checked;
+        repeatHint.hidden = !repeat.checked;
+        const d = Number(date.value.slice(8));
+        repeatHint.textContent = d ? `Queda anotado este y los demás se anotan solos el día ${d} de cada mes${d > 28 ? ' (o el último día, si el mes es más corto)' : ''}.` : '';
+      };
+      if (repeat) {
+        repeat.checked = !!state.txRepeat;
+        repeat.addEventListener('change', syncRepeat); date.addEventListener('change', syncRepeat);
+        syncRepeat();
+      }
+      const extra = () => ({ ...(pocket.value && { pocket_id: pocket.value }), ...(repeat?.checked && { repeat: true }) });
       const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Tipo' },
         ['gasto', 'ingreso'].map((t) => h('button', {
           type: 'button', class: t, 'aria-pressed': String(state.txType === t),
@@ -359,7 +377,7 @@ const FinanzasUI = (() => {
           if (cat.value.startsWith('goal:')) {
             const goal = state.goals.find((g) => `goal:${g.id}` === cat.value);
             act(async () => {
-              const r = await store.addTx({ type: 'gasto', amount: value, category: goal.name, goal_id: goal.id, description: desc.value.trim(), date: date.value, ...(pocket.value && { pocket_id: pocket.value }) });
+              const r = await store.addTx({ type: 'gasto', amount: value, category: goal.name, goal_id: goal.id, description: desc.value.trim(), date: date.value, ...extra() });
               closeSheet(true);
               if (r?.goal) goalReport(r.goal, value);
             });
@@ -368,7 +386,7 @@ const FinanzasUI = (() => {
           const category = cat.value === 'Otros' ? other.value.trim().replace(/\s+/g, ' ') : cat.value;
           if (!category) { err.textContent = isGasto ? 'Escribe en qué gastaste.' : 'Escribe de dónde vino.'; err.hidden = false; other.focus(); return; }
           const label = category.charAt(0).toUpperCase() + category.slice(1);
-          act(() => store.addTx({ type: state.txType, amount: value, category: label, description: desc.value.trim(), date: date.value, ...(pocket.value && { pocket_id: pocket.value }) }),
+          act(() => store.addTx({ type: state.txType, amount: value, category: label, description: desc.value.trim(), date: date.value, ...extra() }),
             state.txType === 'gasto' ? 'Gasto registrado' : 'Ingreso registrado');
         },
       },
@@ -379,6 +397,7 @@ const FinanzasUI = (() => {
         otherField,
         state.pockets.length ? h('div', { class: 'field span' }, h('label', { for: 'tx-pocket' }, state.txType === 'ingreso' ? 'Va al bolsillo' : 'Sale del bolsillo'), pocket) : null,
         h('div', { class: 'field span' }, h('label', { for: 'tx-desc' }, 'Nota'), desc),
+        repeat ? h('div', { class: 'span repeat-field' }, h('label', { class: 'check-row', for: 'tx-repeat' }, repeat, 'Repetir cada mes'), repeatHint) : null,
         err,
         h('button', { class: 'btn-primary sheet-cta span', type: 'submit' }, isGasto ? 'Registrar gasto' : 'Registrar ingreso'));
       return form;
@@ -541,7 +560,8 @@ const FinanzasUI = (() => {
           h('div', {}, h('dt', {}, 'Fecha'), h('dd', {}, fecha.charAt(0).toUpperCase() + fecha.slice(1))),
           h('div', {}, h('dt', {}, t.goal_id ? 'Meta' : 'Categoría'), h('dd', {}, t.goal_id ? `${t.category} (se suma a la meta)` : t.category)),
           pocket ? h('div', {}, h('dt', {}, 'Bolsillo'), h('dd', {}, pocket.name)) : null,
-          t.description ? h('div', {}, h('dt', {}, 'Nota'), h('dd', {}, t.description)) : null),
+          t.description ? h('div', {}, h('dt', {}, 'Nota'), h('dd', {}, t.description)) : null,
+          t.recurring_id ? h('div', {}, h('dt', {}, 'Repetición'), h('dd', {}, 'Cada mes')) : null),
         actions);
       const color = catColor(t.category);
       const row = h('button', {
@@ -577,8 +597,51 @@ const FinanzasUI = (() => {
 
     const emptyAction = (text, label, onclick) => h('div', { class: 'empty' }, h('p', {}, text), h('button', { class: 'btn-primary btn-sm', onclick }, icon('plus'), label));
 
+    // Lo que se repite cada mes: se toca para cambiar el valor o el día, pausar o borrar.
+    function recurringForm(r) {
+      const amount = moneyInput('rec-amount', '0');
+      amount.value = r.amount.toLocaleString('es-CO');
+      const day = h('select', { id: 'rec-day' }, Array.from({ length: 31 }, (_, i) => h('option', { value: String(i + 1) }, `Día ${i + 1}`)));
+      day.value = String(r.day);
+      const actions = h('div', { class: 'span rec-actions' });
+      const ask = () => {
+        actions.replaceChildren(h('span', { class: 'tx-ask' }, '¿Dejar de repetirlo? Lo ya anotado se queda.'),
+          h('button', { type: 'button', class: 'btn-ghost btn-sm', onclick: idle }, 'Cancelar'),
+          h('button', { type: 'button', class: 'btn-danger btn-sm', onclick: () => act(() => store.deleteRecurring(r.id), 'Ya no se repite') }, 'Sí, borrar'));
+        actions.lastChild.focus();
+      };
+      const idle = () => actions.replaceChildren(
+        h('button', { type: 'button', class: 'btn-ghost btn-sm', onclick: () => act(() => store.updateRecurring(r.id, { active: !r.active }), r.active ? 'En pausa' : 'Se repite de nuevo') }, r.active ? 'Pausar' : 'Reanudar'),
+        h('button', { type: 'button', class: 'btn-danger btn-sm', onclick: ask }, 'Borrar'));
+      idle();
+      return h('form', {
+        class: 'quick', onsubmit: (e) => {
+          e.preventDefault();
+          const v = digits(amount.value); if (!v) { amount.focus(); return toast('Escribe un valor mayor a 0'); }
+          act(() => store.updateRecurring(r.id, { amount: v, day: Number(day.value) }), 'Cambios guardados');
+        },
+      },
+        h('div', { class: 'field span field-amount' }, h('label', { for: 'rec-amount' }, 'Valor'), h('div', { class: 'amount-wrap' }, h('span', { class: 'cur', 'aria-hidden': 'true' }, '$'), amount)),
+        h('div', { class: 'field span' }, h('label', { for: 'rec-day' }, 'Se anota el'), day),
+        h('p', { class: 'hint span' }, 'El cambio vale para los próximos meses. Lo ya anotado no se toca.'),
+        h('button', { class: 'btn-primary sheet-cta span', type: 'submit' }, 'Guardar cambios'),
+        actions);
+    }
+
+    function recurringSection(list) {
+      const next = (r) => new Date(`${r.next_date}T12:00:00`).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }).replace('.', '');
+      return h('section', { class: 'panel recurring', 'aria-label': 'Movimientos que se repiten' },
+        h('div', { class: 'panel-head' }, h('h2', {}, 'Cada mes'), h('button', { class: 'btn-ghost btn-sm', id: 'rec-new', onclick: (e) => openTx(e, true) }, icon('plus'), 'Agregar')),
+        list.length ? h('ul', { class: 'rec-list' }, list.map((r) => {
+          const name = r.description || (r.goal_id ? `Ahorro: ${r.category}` : r.category);
+          return h('li', {}, h('button', { class: `rec-row${r.active ? '' : ' paused'}`, id: `rec-${r.id}`, onclick: () => openSheet(name, recurringForm(r)) },
+            h('span', { class: 'tx-main' }, h('span', { class: 'tx-title' }, name), h('span', { class: 'tx-sub' }, r.active ? `Próximo: ${next(r)}` : 'En pausa')),
+            h('span', { class: `tx-amount num ${r.goal_id ? 'goal' : r.type}` }, (r.type === 'gasto' ? '−' : '+') + ' ' + cop(r.amount))));
+        })) : h('p', { class: 'side-note' }, 'Arriendo, plan del celular o sueldo: agrégalos una vez y la app los anota cada mes.'));
+    }
+
     async function viewMovimientos() {
-      const [txs, goals, pockets] = await Promise.all([store.listTx(state.month), store.listGoals(), store.listPockets()]);
+      const [txs, goals, pockets, recurring] = await Promise.all([store.listTx(state.month), store.listGoals(), store.listPockets(), store.listRecurring?.()]);
       state.goals = goals;
       state.pockets = pockets;
       learnCustoms(txs);
@@ -602,7 +665,8 @@ const FinanzasUI = (() => {
               h('ul', { class: 'tx-list' }, d.items.map(txItem)));
           }))
             : emptyAction('Sin movimientos este mes.', 'Registrar el primero', openTx)),
-        h('aside', { class: 'panel a-side month-sheet', 'aria-label': 'Resumen de los movimientos' },
+        h('div', { class: 'a-side' },
+        h('aside', { class: 'panel month-sheet', 'aria-label': 'Resumen de los movimientos' },
           h('h2', {}, 'El mes en cifras'),
           h('dl', { class: 'stat-list' },
             h('div', { class: 'in' }, h('dt', {}, 'Entró'), h('dd', { class: 'num' }, cop(inc))),
@@ -610,6 +674,7 @@ const FinanzasUI = (() => {
             h('div', { class: 'goal' }, h('dt', {}, 'Fue a metas'), h('dd', { class: 'num' }, cop(sav))),
             h('div', {}, h('dt', {}, 'Neto'), h('dd', { class: `num ${inc - exp - sav < 0 ? 'neg' : ''}` }, (inc - exp - sav < 0 ? '−' : '') + cop(Math.abs(inc - exp - sav))))),
           biggest ? h('p', { class: 'side-note' }, 'El gasto más grande fue ', h('strong', {}, biggest.description || biggest.category), ` por ${cop(biggest.amount)}.`) : null),
+        recurring ? recurringSection(recurring) : null),
       ];
     }
 
@@ -809,7 +874,9 @@ const FinanzasUI = (() => {
       ],
       movimientos: () => [
         skPanel('a-list', h('div', { class: 'days' }, h('div', { class: 'day-head' }, sk('sk-line', 'width:3em'), sk('sk-line', 'width:6em')), ...['60%', '45%', '70%', '50%', '40%'].map(skRow))),
-        skPanel('a-side', ...[0, 1, 2, 3].map(() => h('div', { class: 'sk-pair' }, sk('sk-line', 'width:6em'), sk('sk-line', 'width:7em')))),
+        h('div', { class: 'a-side' },
+          skPanel('month-sheet', ...[0, 1, 2, 3].map(() => h('div', { class: 'sk-pair' }, sk('sk-line', 'width:6em'), sk('sk-line', 'width:7em')))),
+          store.listRecurring ? skPanel('recurring', ...['7em', '9em'].map((w) => h('div', { class: 'sk-pair' }, sk('sk-line', `width:${w}`), sk('sk-line', 'width:5em')))) : null),
       ],
       presupuestos: () => [skHead(), h('div', { class: 'budgets' }, ['30%', '40%', '25%'].map(skBudget))],
       metas: () => [skHead(), h('div', { class: 'budgets' }, ['35%', '45%'].map(skBudget))],
