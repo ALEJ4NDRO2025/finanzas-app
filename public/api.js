@@ -73,8 +73,63 @@ const Api = (() => {
   // Chrome avisa cuando se puede instalar; en ese momento aparece el botón en la cabecera.
   let installEvent = null;
   let ui = null;
-  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; ui?.render(); });
-  window.addEventListener('appinstalled', () => { installEvent = null; ui?.render(); });
+  let onInstallable = null, onInstalled = null; // los usa la pantalla de instalar
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; ui?.render(); onInstallable?.(); });
+  window.addEventListener('appinstalled', () => { installEvent = null; ui?.render(); onInstalled?.(); });
+
+  /* El ícono de un APK va guardado dentro del APK y no se puede cambiar desde aquí. El de la app instalada
+     desde Chrome sí se actualiza solo. Por eso el APK invita a pasarse, y /?instalar lo hace fácil. */
+  const ua = navigator.userAgent;
+  const inApk = /MisFinanzasAndroid\//.test(ua);
+  const inWebView = !inApk && /; wv\)/.test(ua); // navegador interno de otra app: tampoco puede instalar
+  const installed = matchMedia('(display-mode: standalone)').matches;
+  const dragonIcon = () => h('img', { class: 'inst-icon', src: '/icons/dragon-192.png', alt: 'Ícono nuevo: la cara de un dragón', width: '112', height: '112' });
+
+  function installScreen() {
+    const status = h('p', { class: 'hint', role: 'status' }, 'Preparando la instalación…');
+    const title = h('h1', {}, 'Instala Mis Finanzas');
+    const step = (...t) => h('li', {}, ...t);
+    let body;
+    if (inWebView) {
+      const url = `${location.origin}/?instalar`;
+      const copy = h('button', { type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(url); copy.textContent = 'Enlace copiado'; } catch { copy.textContent = url; } } }, 'Copiar enlace');
+      body = [h('p', { class: 'auth-intro' }, 'Estás en el navegador interno de otra app, y desde ahí no se puede instalar. Ábrela en Chrome.'),
+        h('a', { class: 'btn-primary inst-go', href: `intent://${location.host}/?instalar#Intent;scheme=https;package=com.android.chrome;end` }, 'Abrir en Chrome'), copy,
+        h('p', { class: 'hint' }, 'Si no se abre, copia el enlace y pégalo en Chrome.')];
+    } else {
+      const go = h('button', { class: 'btn-primary inst-go', type: 'button', hidden: true, onclick: async () => { const e = installEvent; installEvent = null; await e?.prompt(); const c = await e?.userChoice; status.textContent = c?.outcome === 'accepted' ? 'Instalando…' : 'Cuando quieras, usa el menú de Chrome.'; go.hidden = true; } }, 'Instalar');
+      const steps = h('ol', { class: 'inst-steps' }, step('Toca los ', h('strong', {}, 'tres puntos'), ' de Chrome, arriba a la derecha.'), step('Elige ', h('strong', {}, 'Instalar app'), ' o ', h('strong', {}, 'Agregar a pantalla principal'), '.'), step('Confirma. El dragón aparece en tu pantalla de inicio.'));
+      const isChrome = /Chrome\//.test(ua) && !/EdgA|OPR|SamsungBrowser|MiuiBrowser/.test(ua);
+      status.textContent = isChrome ? 'O espera un momento en esta pantalla: Chrome puede tardar unos 30 segundos en mostrar aquí el botón Instalar.' : 'Este no es Chrome. Abre esta misma dirección en Chrome para que el ícono se actualice solo.';
+      onInstallable = () => { go.hidden = false; steps.hidden = true; status.textContent = 'Listo para instalar.'; };
+      onInstalled = () => { title.textContent = '¡Listo!'; go.hidden = true; steps.hidden = true; status.textContent = 'Busca el dragón en tu pantalla de inicio y entra desde ahí. Ya puedes desinstalar la app de las velas: tus datos no se pierden.'; };
+      body = [h('p', { class: 'auth-intro' }, 'Con el ícono del dragón. Desde aquí, los cambios de ícono llegan solos.'), go, steps, status];
+      if (installEvent) onInstallable();
+    }
+    root.replaceChildren(h('div', { class: 'auth-wrap inst' }, h('main', { class: 'auth' }, dragonIcon(), title, ...body,
+      h('a', { class: 'inst-skip', href: '/' }, 'Seguir sin instalar'))));
+  }
+  if (new URLSearchParams(location.search).has('instalar') && !inApk && !installed) { installScreen(); return; }
+
+  // Dentro del APK: aviso para pasarse, una vez por cada vez que se abre.
+  if (inApk) {
+    let seen = false; try { seen = !!sessionStorage.getItem('aviso-icono'); } catch { /* sin storage */ }
+    if (!seen) setTimeout(() => {
+      const close = () => { try { sessionStorage.setItem('aviso-icono', '1'); } catch { /* sin storage */ } box.remove(); };
+      // El APK entrega a Android todo enlace que no sea de este sitio; googlechrome:// abre justo en Chrome.
+      const url = `${location.origin}/?instalar`;
+      const msg = h('p', {}, 'Esta versión no puede cambiarlo. La de Chrome sí, y se actualiza sola.');
+      const copy = h('button', { type: 'button', hidden: true, onclick: async () => { try { await navigator.clipboard.writeText(url); copy.textContent = 'Enlace copiado'; } catch { copy.textContent = url; } } }, 'Copiar enlace');
+      const go = h('a', { class: 'btn-primary inst-go', href: `googlechrome://navigate?url=${encodeURIComponent(url)}`, onclick: () => setTimeout(() => {
+        if (document.visibilityState === 'hidden') { close(); return; }
+        msg.textContent = 'Chrome no se abrió. Copia el enlace, abre Chrome y pégalo arriba.'; copy.hidden = false;
+      }, 2000) }, 'Cambiar ícono');
+      const box = h('div', { class: 'inst-back' }, h('div', { class: 'inst-card', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'inst-t' }, dragonIcon(),
+        h('h2', { id: 'inst-t' }, 'Tu ícono sigue siendo el viejo'), msg, go, copy,
+        h('button', { class: 'btn-ghost', type: 'button', onclick: close }, 'Ahora no')));
+      document.body.append(box); go.focus();
+    }, 2200);
+  }
 
   await Api.call('GET', '/api/auth/csrf');
 
