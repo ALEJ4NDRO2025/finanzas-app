@@ -1,0 +1,3 @@
+Kaisei Tokumin — Copyright 2020 The Kaisei Project Authors — SIL Open Font License 1.1 (https://openfontlicense.org)
+Yuji Boku — Copyright The Yuji Project Authors — SIL Open Font License 1.1 (https://openfontlicense.org)
+Subconjuntos de caracteres. Ilustraciones: dibujo propio (tools/make-edo-art.py).

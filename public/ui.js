@@ -9,7 +9,10 @@ const FinanzasUI = (() => {
 
   // Colores de categoría: tonos medios que se leen sobre la tinta del fondo.
   const PALETTE = ['#7c8cff', '#ffb35c', '#ff7eb6', '#4fc8f0', '#b99bff', '#f2d14c', '#5fd6b8', '#ff9f8a', '#a6dd5c', '#e79bff', '#9aa4b8'];
-  const catColor = (c) => { if (CATS.ingreso.includes(c)) return '#34d39b'; const all = [...CATS.gasto, ...CATS.ingreso]; const i = all.indexOf(c); return PALETTE[(i >= 0 ? i : [...c].reduce((a, ch) => a + ch.charCodeAt(0), 0)) % PALETTE.length]; };
+  // Tema de temporada: pigmentos tradicionales (índigo, ocre, ciruela, musgo…).
+  const PALETTE_EDO = ['#8ba6d8', '#dfa257', '#e38ba3', '#7fbac6', '#b69bd2', '#d9bb4f', '#7cc0a0', '#e2957c', '#abc161', '#cf90c2', '#ab9f8e'];
+  const edo = () => document.documentElement.dataset.theme === 'edo';
+  const catColor = (c) => { const PAL = edo() ? PALETTE_EDO : PALETTE; if (CATS.ingreso.includes(c)) return edo() ? '#86c49a' : '#34d39b'; const all = [...CATS.gasto, ...CATS.ingreso]; const i = all.indexOf(c); return PAL[(i >= 0 ? i : [...c].reduce((a, ch) => a + ch.charCodeAt(0), 0)) % PAL.length]; };
   const cop = (n) => '$ ' + Math.round(n).toLocaleString('es-CO');
   const int = (n) => Math.round(Math.abs(n)).toLocaleString('es-CO');
   const compact = (n) => (n >= 1e6 ? (n / 1e6).toLocaleString('es-CO', { maximumFractionDigits: 1 }) + ' M'
@@ -94,6 +97,7 @@ const FinanzasUI = (() => {
     freelance: ['M5 5h14v10H5z', 'M2.5 19h19'],
     ventas: ['M4 4h8l8 8-8 8-8-8z', 'M8.5 8.5h.01'],
     prima: ['M4 9h16v4H4z', 'M6 13v7h12v-7', 'M12 9v11', 'M12 9c-4 0-5-5-2-5 1.5 0 2 2 2 5z', 'M12 9c4 0 5-5 2-5-1.5 0-2 2-2 5z'],
+    tema: ['M12 12m-2.4 0a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0-4.8 0', 'M12 9.6C8.5 8 8.8 3.5 12 3.5S15.5 8 12 9.6', 'M14.3 11.3c.5-3.8 4.8-4.9 5.8-1.9s-2.2 5.1-5.8 1.9', 'M13.4 14c3.7.7 3.4 5.1.8 7-2.6 1.9-5-2.2-.8-7z', 'M10.6 14c1.7 3.4-1.7 6.3-4.3 4.4s.6-5.7 4.3-4.4z', 'M9.7 11.3c-2.7 2.7-6.5.6-5.5-2.4s5.5-1.4 5.5 2.4z'],
     copy: ['M9 9h10v10H9z', 'M5 15V5h10'],
   };
   const icon = (name, cls = 'ic') => {
@@ -104,9 +108,9 @@ const FinanzasUI = (() => {
   // Ícono de cada categoría conocida; las que crea la persona muestran su inicial.
   const CAT_ICON = { Mercado: 'mercado', Almuerzos: 'almuerzos', Arriendo: 'arriendo', Servicios: 'servicios', Transporte: 'transporte', 'Plan celular': 'celular', Salud: 'salud', 'Educación': 'educacion', Salidas: 'salidas', Ropa: 'ropa', Deudas: 'deudas', Salario: 'salario', Freelance: 'freelance', Ventas: 'ventas', Prima: 'prima' };
   function avatar(category, toGoal) {
-    const color = toGoal ? '#f4c84a' : catColor(category);
+    const color = toGoal ? (edo() ? '#dcae58' : '#f4c84a') : catColor(category);
     const name = toGoal ? 'metas' : CAT_ICON[category];
-    return h('span', { class: 'avatar', style: `color:${color};background:${color}24`, 'aria-hidden': 'true' }, name ? icon(name) : category.charAt(0).toUpperCase());
+    return h('span', { class: 'avatar', style: `--c:${color};color:${color};background:${color}24`, 'aria-hidden': 'true' }, name ? icon(name) : category.charAt(0).toUpperCase());
   }
   // Triángulo de alza o baja, como en un tablero de bolsa.
   const tri = (up) => { const el = svg('svg', { viewBox: '0 0 10 10', 'aria-hidden': 'true', class: `tri ${up ? 'up' : 'down'}` }); el.append(svg('path', { d: up ? 'M5 1.5 9 8.5H1z' : 'M5 8.5 1 1.5h8z' })); return el; };
@@ -317,16 +321,19 @@ const FinanzasUI = (() => {
         h('button', { class: 'btn-primary add-btn', type: 'button', 'aria-label': 'Nuevo movimiento', onclick: openTx }, icon('plus'), h('span', {}, 'Nuevo movimiento')));
     }
 
+    // Sellos del tema de temporada: libro de cuentas, entradas y salidas, límite, propósito.
+    const SEALS = { resumen: '帳', movimientos: '出入', presupuestos: '限', metas: '志' };
     function header() {
       const first = opts.userName ? opts.userName.split(' ')[0] : null;
       return h('header', { class: 'top' },
-        h('div', { class: 'hello' }, h('span', { class: 'hello-brand' }, logo(), 'Mis Finanzas'), h('h1', {}, first ? `Hola, ${first}` : 'Tus finanzas')),
+        h('div', { class: 'hello' }, h('span', { class: `seal${SEALS[state.tab].length > 1 ? ' two' : ''}`, 'aria-hidden': 'true' }, SEALS[state.tab]), h('span', { class: 'hello-brand' }, logo(), 'Mis Finanzas'), h('h1', {}, first ? `Hola, ${first}` : 'Tus finanzas')),
         h('div', { class: 'top-tools' },
           h('div', { class: 'month', role: 'group', 'aria-label': 'Mes' },
             h('button', { class: 'icon-btn', 'aria-label': 'Mes anterior', onclick: () => go({ month: shiftMonth(state.month, -1) }) }, icon('prev')),
             h('strong', { 'aria-live': 'polite' }, monthName(state.month)),
             h('button', { class: 'icon-btn', 'aria-label': 'Mes siguiente', onclick: () => go({ month: shiftMonth(state.month, 1) }) }, icon('next'))),
           state.month !== thisMonth() ? h('button', { class: 'btn-ghost btn-sm today', onclick: () => go({ month: thisMonth() }) }, 'Hoy') : null,
+          opts.onTheme ? h('button', { class: 'btn-ghost icon-btn', id: 'theme-btn', 'aria-label': 'Tema de temporada', 'aria-pressed': String(edo()), title: edo() ? 'Volver al diseño clásico' : 'Tema de temporada', onclick: () => { opts.onTheme(); render(); } }, icon('tema')) : null,
           opts.canInstall?.() ? h('button', { class: 'btn-ghost icon-btn', 'aria-label': 'Instalar la app', title: 'Instalar la app', onclick: opts.onInstall }, icon('install')) : null,
           opts.onLogout ? h('button', { class: 'btn-ghost icon-btn logout', 'aria-label': 'Salir', title: 'Salir', onclick: opts.onLogout }, icon('out')) : null));
     }

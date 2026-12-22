@@ -1,0 +1,109 @@
+/* Tema de temporada: Japón antiguo. Laca negra, bermellón, oro y tinta de tatuaje; los movimientos son
+   cartas hanafuda y cada sección lleva su sello. Todo cuelga de [data-theme="edo"]: quitarlo devuelve el clásico. */
+@font-face { font-family: Kaisei; font-weight: 400 600; font-display: swap; src: url(/edo/kaisei-500.woff2) format("woff2"); }
+@font-face { font-family: Kaisei; font-weight: 601 900; font-display: swap; src: url(/edo/kaisei-800.woff2) format("woff2"); }
+@font-face { font-family: Boku; font-display: swap; src: url(/edo/boku.woff2) format("woff2"); }
+
+[data-theme="edo"] {
+  --bg: #120c0b; --surface: #1c1311; --surface-2: #261a17; --surface-3: #35241f;
+  --line: #3a2721; --line-2: #5b3c31;
+  --fg: #f1e6d0; --muted: #b9a48c;
+  --up: #86c49a; --down: #ee8597; --warn: #eda24a;
+  --accent: #cf3a24; --accent-ink: #fff4e2; --gold: #dcae58; --bone: #eadcbc; --ink: #1a100e;
+  --mono: Kaisei, Georgia, serif;
+  --r-lg: 6px; --r-md: 4px; --r-sm: 3px;
+}
+[data-theme="edo"] h1, [data-theme="edo"] h2, [data-theme="edo"] h3 { font-family: Kaisei, Georgia, serif; font-weight: 800; letter-spacing: 0; }
+[data-theme="edo"] h2 { font-size: 1.12rem; }
+[data-theme="edo"] h1 { font-size: 1.75rem; }
+[data-theme="edo"] .page-head h2 { font-size: 1.5rem; }
+[data-theme="edo"] .num { letter-spacing: 0; word-spacing: 0; }
+[data-theme="edo"] ::selection { background: var(--accent); color: var(--accent-ink); }
+
+/* Controles */
+[data-theme="edo"] .btn-primary { box-shadow: inset 0 0 0 2px var(--accent), inset 0 0 0 3px rgb(255 244 226 / .38); }
+[data-theme="edo"] .btn-primary:hover { background: #dd4a32; }
+[data-theme="edo"] :focus-visible { outline-color: var(--gold); }
+[data-theme="edo"] input:focus, [data-theme="edo"] select:focus { border-color: var(--gold); }
+[data-theme="edo"] input:focus-visible, [data-theme="edo"] select:focus-visible { box-shadow: 0 0 0 3px rgb(220 174 88 / .25); }
+[data-theme="edo"] input::placeholder { color: #9c8872; }
+[data-theme="edo"] .btn-danger { background: rgb(238 133 151 / .14); }
+[data-theme="edo"] .seg button[aria-pressed="true"].gasto { color: #35101a; }
+
+/* Lo ahorrado va en oro; el bermellón queda para las acciones */
+[data-theme="edo"] .f-goal, [data-theme="edo"] .goal-meter > span, [data-theme="edo"] .flow.goal dt::before, [data-theme="edo"] .stat-list .goal dt::before { background: var(--gold); }
+[data-theme="edo"] :is(.goal-pct, .tx-goal, .tx-amount.goal, .recovery-code) { color: var(--gold); }
+[data-theme="edo"] .chip { border-radius: 3px; }
+[data-theme="edo"] .chip.ok { background: rgb(220 174 88 / .16); color: var(--gold); }
+[data-theme="edo"] .report-ring { background: radial-gradient(closest-side, var(--surface) 80%, transparent 81%), conic-gradient(var(--gold) calc(var(--p) * 1%), var(--surface-3) 0); }
+[data-theme="edo"] :is(.meter, .meter > span, .flowbar) { border-radius: 0; }
+
+/* Navegación y encabezado */
+[data-theme="edo"] .rail { background: rgb(18 12 11 / .95); }
+[data-theme="edo"] .tab[aria-selected="true"] .tab-ic { background: var(--accent); color: var(--accent-ink); border-radius: 4px; }
+[data-theme="edo"] .add-btn { border-radius: 8px; }
+[data-theme="edo"] :is(.month, .month .icon-btn) { border-radius: 4px; }
+[data-theme="edo"] .month strong { font-family: Kaisei, Georgia, serif; font-weight: 800; }
+[data-theme="edo"] .hello { grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; }
+[data-theme="edo"] .hello .seal {
+  display: grid; place-items: center; grid-row: 1 / span 2; align-self: center; width: 50px; height: 50px; rotate: -3deg;
+  background: var(--accent); color: var(--accent-ink); font: 400 32px/1 Boku, serif; border-radius: 5px;
+  box-shadow: inset 0 0 0 3px var(--accent), inset 0 0 0 4.5px rgb(255 244 226 / .6);
+}
+[data-theme="edo"] .hello .seal.two { font-size: 21px; writing-mode: vertical-rl; line-height: 50px; display: block; text-align: center; }
+
+/* Cinta */
+[data-theme="edo"] .ticker { background: #0d0807; }
+[data-theme="edo"] .ticker-tag { color: var(--gold); font-weight: 800; font-size: .8rem; letter-spacing: .02em; text-transform: none; }
+[data-theme="edo"] .tk { font-size: .9rem; }
+[data-theme="edo"] .tk-name { font-family: var(--sans); letter-spacing: 0; text-transform: none; font-size: .82rem; }
+
+/* Disponible: la lámina va arriba, como un rollo pintado; el número debajo, sin nada detrás */
+[data-theme="edo"] .hero { grid-template-rows: minmax(118px, 1fr); }
+[data-theme="edo"] .hero::before {
+  content: ""; min-height: 100%; margin: -22px -20px 4px; border-bottom: 2px solid var(--accent);
+  align-self: stretch; background: #0d0908 url(/edo/banda.svg) 50% 100% / cover no-repeat;
+}
+[data-theme="edo"] .hero-num { font-weight: 800; letter-spacing: -.01em; }
+[data-theme="edo"] .hero-num .cur { color: var(--gold); }
+[data-theme="edo"] .hero-cur { font-family: var(--sans); }
+
+/* Cartas hanafuda: marco rojo, papel crema y la loma del color de la categoría */
+[data-theme="edo"] :is(.avatar, .sk-avatar) { width: 34px; height: 46px; border-radius: 4px; justify-self: center; }
+[data-theme="edo"] .avatar {
+  color: var(--ink) !important; border: 3px solid #9c2616; box-shadow: 0 2px 5px rgb(0 0 0 / .5); font-family: Kaisei, Georgia, serif; font-weight: 800; font-size: 1.1rem; padding-bottom: 7px;
+  background: radial-gradient(120% 34% at 38% 104%, var(--c) 96%, transparent 100%), var(--bone) !important;
+}
+[data-theme="edo"] .avatar .ic { width: 19px; height: 19px; }
+[data-theme="edo"] .day-head { font-family: Kaisei, Georgia, serif; font-size: .92rem; letter-spacing: 0; text-transform: none; }
+[data-theme="edo"] .tx-row { min-height: 66px; }
+[data-theme="edo"] .cat-dot { border-radius: 1px; }
+
+/* Meta cumplida: sello de "saldado" */
+[data-theme="edo"] .goal-card.done { position: relative; border-color: var(--gold); }
+[data-theme="edo"] .goal-card.done::after {
+  content: "済" / ""; position: absolute; right: 18px; top: 110px; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; rotate: -12deg;
+  border: 2.5px solid var(--accent); color: #ec5a41; font: 400 30px/1 Boku, serif; pointer-events: none; background: var(--surface);
+}
+[data-theme="edo"] :is(.sheet, .report) { border-radius: 8px 8px 0 0; border-top: 3px solid var(--accent); }
+[data-theme="edo"] .report { border-radius: 8px; }
+
+/* Acceso */
+[data-theme="edo"] :is(.auth-video, .bg-toggle) { display: none; }
+[data-theme="edo"] .auth-bg { background: #0d0908 url(/edo/noche-v.svg) 50% 100% / cover no-repeat; }
+[data-theme="edo"] .auth-veil { background: none; }
+[data-theme="edo"] .auth-wrap { align-content: start; } /* deja ver el koi debajo */
+[data-theme="edo"] .auth { background: #18100e; border: 1px solid var(--line-2); border-top: 3px solid var(--accent); border-radius: 6px; -webkit-backdrop-filter: none; backdrop-filter: none; }
+[data-theme="edo"] .auth h1 { font-size: 2.1rem; letter-spacing: 0; }
+@media (min-width: 900px) {
+  [data-theme="edo"] h1 { font-size: 2.1rem; }
+  [data-theme="edo"] .auth-bg { background-image: url(/edo/noche-h.svg); }
+  [data-theme="edo"] .auth-wrap { align-content: center; justify-items: start; padding-left: 8vw; padding-bottom: 24px; }
+  [data-theme="edo"] .auth-bg::after { content: "大福帳" / ""; position: absolute; left: 47vw; top: 7vh; writing-mode: vertical-rl; font: 400 min(12.5vh, 9vw)/1 Boku, serif; color: var(--bone); }
+  [data-theme="edo"] .tab[aria-selected="true"]::before { background: var(--accent); }
+  [data-theme="edo"] .tab .tab-ic { background: none !important; }
+  [data-theme="edo"] .tab[aria-selected="true"] .tab-ic { color: #ec5a41; }
+  [data-theme="edo"] .sheet { border-radius: 0; border-top: 0; border-left: 3px solid var(--accent); }
+}
+@media (min-width: 640px) { [data-theme="edo"] .hero::before { margin: -28px -28px 6px; } }
+@media (max-width: 370px) { [data-theme="edo"] :is(.avatar, .sk-avatar) { width: 32px; height: 44px; } }

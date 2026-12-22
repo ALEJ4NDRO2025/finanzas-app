@@ -105,6 +105,7 @@ const Api = (() => {
   const start = (user) => { hideBg(); return mountApp(user); };
   const mountApp = (user) => ui = mount(root, Api.store, {
     userName: user.name,
+    onTheme: Tema.toggle,
     canInstall: () => !!installEvent,
     onInstall: async () => {
       const e = installEvent; installEvent = null;

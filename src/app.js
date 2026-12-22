@@ -36,7 +36,7 @@ app.use('/api', notFound);
 // La versión es un hash de los archivos del frontend: cambia sola en cada despliegue que los toque.
 const PUBLIC = path.join(__dirname, '..', 'public');
 const VERSION = crypto.createHash('sha256')
-  .update(['index.html', 'styles.css', 'ui.js', 'api.js'].map((f) => fs.readFileSync(path.join(PUBLIC, f))).join(''))
+  .update(['index.html', 'styles.css', 'edo.css', 'theme.js', 'ui.js', 'api.js'].map((f) => fs.readFileSync(path.join(PUBLIC, f))).join(''))
   .digest('hex').slice(0, 10);
 const INDEX = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8').replaceAll('__V__', VERSION)
   .replace('<html', config.registrationClosed ? '<html data-registro="cerrado"' : '<html');
@@ -49,7 +49,7 @@ app.get(['/', '/index.html'], sendIndex);
 app.use(express.static(PUBLIC, {
   index: false,
   setHeaders(res, filePath, stat) {
-    const media = /[\\/](media|icons)[\\/]/.test(filePath);
+    const media = /[\\/](media|icons|edo)[\\/]/.test(filePath);
     // Sin versión en la URL: siempre se revalidan para que los cambios lleguen.
     const fresh = /(sw\.js|offline\.(html|css)|\.webmanifest)$/.test(filePath);
     res.setHeader('Cache-Control', fresh ? 'no-cache' : media ? 'public, max-age=604800' : 'public, max-age=31536000, immutable');

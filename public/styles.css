@@ -125,6 +125,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(.8); curs
 /* Encabezado */
 .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
 .hello { display: grid; gap: 4px; min-width: 0; }
+.seal { display: none; } /* solo en el tema de temporada */
 .hello-brand { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: .85rem; font-weight: 600; }
 .hello-brand .logo { width: 18px; height: 18px; }
 .top-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -501,7 +502,7 @@ form.quick .span, form.quick > .error { grid-column: 1 / -1; }
   /* Encabezado: saludo y salir en una línea; el mes ocupa el ancho de abajo */
   .top { gap: 10px 8px; }
   .top-tools { display: contents; }
-  .hello { flex: 1 1 calc(100% - 124px); }
+  .hello { flex: 1 1 calc(100% - 172px); }
   .top .icon-btn.logout { margin-right: -12px; }
   .month { order: 1; flex: 1 1 220px; }
   .month strong { flex: 1; min-width: 0; }
