@@ -315,11 +315,11 @@ describe('Versión del frontend', () => {
     assert.match((await request(app).get(`/api.js?v=${v}`)).headers['cache-control'], /immutable/);
   });
 
-  test('un cliente viejo recibe la orden de recargar y borrar caché; uno al día no', async () => {
+  test('un cliente viejo recibe la orden de recargar; uno al día no', async () => {
     const v = (await request(app).get('/')).text.match(/name="app-version" content="([0-9a-f]{10})"/)[1];
     const viejo = await request(app).get('/api/auth/csrf');
     assert.equal(viejo.headers['x-app-reload'], '1');
-    assert.equal(viejo.headers['clear-site-data'], '"cache"');
+    assert.equal(viejo.headers['clear-site-data'], undefined);
     const nuevo = await request(app).get('/api/auth/csrf').set('X-App-Version', v);
     assert.equal(nuevo.headers['x-app-reload'], undefined);
     assert.equal(nuevo.headers['clear-site-data'], undefined);
