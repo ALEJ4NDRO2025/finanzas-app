@@ -78,6 +78,22 @@ const FinanzasUI = (() => {
     next: ['M9 6l6 6-6 6'],
     out: ['M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4', 'M10 16l-4-4 4-4', 'M6 12h10'],
     install: ['M12 4v11', 'M7.5 10.5 12 15l4.5-4.5', 'M5 20h14'],
+    // Categorías
+    mercado: ['M3 4h2.5l2.2 10.5h9.6L19.5 7.5H6.3', 'M9 19h.01', 'M16 19h.01'],
+    almuerzos: ['M7 3v18', 'M4 3v4a3 3 0 0 0 6 0V3', 'M17 21v-7', 'M17 14c-2 0-3-2-3-5s1-6 3-6z'],
+    arriendo: ['M4 11l8-7 8 7', 'M6 9.5V20h12V9.5', 'M10 20v-6h4v6'],
+    servicios: ['M13 3 5 13.5h6L10 21l8-10.5h-6z'],
+    transporte: ['M5 16V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10z', 'M5 11h14', 'M8 16v3', 'M16 16v3', 'M8.5 13.5h.01', 'M15.5 13.5h.01'],
+    celular: ['M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z', 'M11 17.5h2'],
+    salud: ['M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.5 4.2 4.2 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z'],
+    educacion: ['M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5z', 'M12 6.5v13'],
+    salidas: ['M4 7h16v3.5a1.5 1.5 0 0 0 0 3V17H4v-3.5a1.5 1.5 0 0 0 0-3z', 'M14 7v2', 'M14 11v2', 'M14 15v2'],
+    ropa: ['M9 4 4 7l2 4 2-1v10h8V10l2 1 2-4-5-3a3 3 0 0 1-6 0z'],
+    deudas: ['M4 6h16v12H4z', 'M4 10h16', 'M7.5 14.5h3'],
+    salario: ['M3 7h18v10H3z', 'M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z', 'M6 12h.01', 'M18 12h.01'],
+    freelance: ['M5 5h14v10H5z', 'M2.5 19h19'],
+    ventas: ['M4 4h8l8 8-8 8-8-8z', 'M8.5 8.5h.01'],
+    prima: ['M4 9h16v4H4z', 'M6 13v7h12v-7', 'M12 9v11', 'M12 9c-4 0-5-5-2-5 1.5 0 2 2 2 5z', 'M12 9c4 0 5-5 2-5-1.5 0-2 2-2 5z'],
     copy: ['M9 9h10v10H9z', 'M5 15V5h10'],
   };
   const icon = (name, cls = 'ic') => {
@@ -85,6 +101,13 @@ const FinanzasUI = (() => {
     PATHS[name].forEach((d) => el.append(svg('path', { d })));
     return el;
   };
+  // Ícono de cada categoría conocida; las que crea la persona muestran su inicial.
+  const CAT_ICON = { Mercado: 'mercado', Almuerzos: 'almuerzos', Arriendo: 'arriendo', Servicios: 'servicios', Transporte: 'transporte', 'Plan celular': 'celular', Salud: 'salud', 'Educación': 'educacion', Salidas: 'salidas', Ropa: 'ropa', Deudas: 'deudas', Salario: 'salario', Freelance: 'freelance', Ventas: 'ventas', Prima: 'prima' };
+  function avatar(category, toGoal) {
+    const color = toGoal ? '#f4c84a' : catColor(category);
+    const name = toGoal ? 'metas' : CAT_ICON[category];
+    return h('span', { class: 'avatar', style: `color:${color};background:${color}24`, 'aria-hidden': 'true' }, name ? icon(name) : category.charAt(0).toUpperCase());
+  }
   // Triángulo de alza o baja, como en un tablero de bolsa.
   const tri = (up) => { const el = svg('svg', { viewBox: '0 0 10 10', 'aria-hidden': 'true', class: `tri ${up ? 'up' : 'down'}` }); el.append(svg('path', { d: up ? 'M5 1.5 9 8.5H1z' : 'M5 8.5 1 1.5h8z' })); return el; };
   // Marca: tres velas.
@@ -303,7 +326,7 @@ const FinanzasUI = (() => {
             h('button', { class: 'icon-btn', 'aria-label': 'Mes anterior', onclick: () => go({ month: shiftMonth(state.month, -1) }) }, icon('prev')),
             h('strong', { 'aria-live': 'polite' }, monthName(state.month)),
             h('button', { class: 'icon-btn', 'aria-label': 'Mes siguiente', onclick: () => go({ month: shiftMonth(state.month, 1) }) }, icon('next'))),
-          state.month !== thisMonth() ? h('button', { class: 'btn-ghost btn-sm', onclick: () => go({ month: thisMonth() }) }, 'Hoy') : null,
+          state.month !== thisMonth() ? h('button', { class: 'btn-ghost btn-sm today', onclick: () => go({ month: thisMonth() }) }, 'Hoy') : null,
           opts.canInstall?.() ? h('button', { class: 'btn-ghost icon-btn', 'aria-label': 'Instalar la app', title: 'Instalar la app', onclick: opts.onInstall }, icon('install')) : null,
           opts.onLogout ? h('button', { class: 'btn-ghost icon-btn logout', 'aria-label': 'Salir', title: 'Salir', onclick: opts.onLogout }, icon('out')) : null));
     }
@@ -405,7 +428,10 @@ const FinanzasUI = (() => {
 
     /* ---------- Gráficas ---------- */
     function trendChart(trend) {
-      const W = 600, H = 240, L = 58, B = 30, T = 14;
+      // En celular el lienzo mide casi lo mismo que la pantalla: así los textos no se encogen.
+      const small = !matchMedia('(min-width: 640px)').matches;
+      const [W, H, L] = small ? [330, 200, 54] : [600, 240, 58];
+      const B = 30, T = 14;
       const max = Math.max(1, ...trend.flatMap((t) => [t.income, t.expense]));
       const y = (v) => T + (H - T - B) * (1 - v / max);
       const el = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': 'Ingresos y gastos de los últimos 6 meses' });
@@ -418,7 +444,7 @@ const FinanzasUI = (() => {
       trend.forEach((t, i) => {
         const cx = L + band * i + band / 2;
         const current = t.month === state.month;
-        if (current) el.append(svg('rect', { x: cx - band / 2 + 6, y: T - 6, width: band - 12, height: H - T - B + 10, rx: 8, class: 'col-now' }));
+        if (current) el.append(svg('rect', { x: cx - band / 2 + (small ? 2 : 6), y: T - 6, width: band - (small ? 4 : 12), height: H - T - B + 10, rx: 8, class: 'col-now' }));
         el.append(svg('rect', { x: cx - bw - 2, y: y(t.income), width: bw, height: Math.max(0, y(0) - y(t.income)), rx: 3, class: 'bar bar-in' }));
         el.append(svg('rect', { x: cx + 2, y: y(t.expense), width: bw, height: Math.max(0, y(0) - y(t.expense)), rx: 3, class: 'bar bar-out' }));
         const lab = svg('text', { x: cx, y: H - 8, 'text-anchor': 'middle', class: current ? 'now' : '' }); lab.textContent = monthName(t.month, true).replace('.', ''); el.append(lab);
@@ -563,7 +589,6 @@ const FinanzasUI = (() => {
           t.description ? h('div', {}, h('dt', {}, 'Nota'), h('dd', {}, t.description)) : null,
           t.recurring_id ? h('div', {}, h('dt', {}, 'Repetición'), h('dd', {}, 'Cada mes')) : null),
         actions);
-      const color = catColor(t.category);
       const row = h('button', {
         class: 'tx-row', 'aria-expanded': 'false', 'aria-controls': id,
         onclick: () => {
@@ -577,7 +602,7 @@ const FinanzasUI = (() => {
           }
         },
       },
-        h('span', { class: 'avatar', style: `color:${color};background:${color}24`, 'aria-hidden': 'true' }, t.category.charAt(0).toUpperCase()),
+        avatar(t.category, !!t.goal_id),
         h('span', { class: 'tx-main' },
           h('span', { class: 'tx-title' }, t.description || (t.goal_id ? `Ahorro: ${t.category}` : t.category)),
           t.goal_id ? h('span', { class: 'tx-sub tx-goal' }, `Meta: ${t.category}`)
@@ -635,6 +660,7 @@ const FinanzasUI = (() => {
         list.length ? h('ul', { class: 'rec-list' }, list.map((r) => {
           const name = r.description || (r.goal_id ? `Ahorro: ${r.category}` : r.category);
           return h('li', {}, h('button', { class: `rec-row${r.active ? '' : ' paused'}`, id: `rec-${r.id}`, onclick: () => openSheet(name, recurringForm(r)) },
+            avatar(r.category, !!r.goal_id),
             h('span', { class: 'tx-main' }, h('span', { class: 'tx-title' }, name), h('span', { class: 'tx-sub' }, r.active ? `Próximo: ${next(r)}` : 'En pausa')),
             h('span', { class: `tx-amount num ${r.goal_id ? 'goal' : r.type}` }, (r.type === 'gasto' ? '−' : '+') + ' ' + cop(r.amount))));
         })) : h('p', { class: 'side-note' }, 'Arriendo, plan del celular o sueldo: agrégalos una vez y la app los anota cada mes.'));
@@ -661,7 +687,8 @@ const FinanzasUI = (() => {
             const net = d.items.reduce((a, t) => a + (t.type === 'ingreso' ? t.amount : -t.amount), 0);
             return h('section', { class: 'day', 'aria-label': dayLabel(d.date) },
               h('div', { class: 'day-head' }, h('span', {}, dayLabel(d.date)),
-                h('span', { class: `num ${net >= 0 ? 'pos' : ''}` }, (net >= 0 ? '+' : '−') + ' ' + cop(Math.abs(net)))),
+                // con un solo movimiento repetiría su valor
+                d.items.length > 1 ? h('span', { class: `num ${net >= 0 ? 'pos' : ''}` }, (net >= 0 ? '+' : '−') + ' ' + cop(Math.abs(net))) : null),
               h('ul', { class: 'tx-list' }, d.items.map(txItem)));
           }))
             : emptyAction('Sin movimientos este mes.', 'Registrar el primero', openTx)),
@@ -771,14 +798,14 @@ const FinanzasUI = (() => {
           if (!monthly.length) throw new Error('El mes anterior no tiene presupuestos mensuales para copiar');
           for (const b of monthly) await store.setBudget({ category: b.category, month: state.month, limit_amount: b.limit_amount, period: 'mes' });
         }, 'Copiados del mes anterior'),
-      }, icon('copy'), 'Copiar del mes anterior');
+      }, icon('copy'), 'Copiar mes anterior');
       const totalLimit = budgets.filter((b) => b.period !== 'semana').reduce((a, b) => a + b.limit_amount, 0);
       const totalSpent = budgets.filter((b) => b.period !== 'semana').reduce((a, b) => a + b.spent, 0);
       return [
         h('section', { class: 'page-head' },
           h('div', {}, h('h2', {}, `Presupuestos de ${monthOnly(state.month)}`),
             totalLimit ? h('p', { class: 'muted num' }, `${cop(totalSpent)} de ${cop(totalLimit)} en límites mensuales`) : h('p', { class: 'muted' }, 'Ponle tope a lo que más se te va.')),
-          h('div', { class: 'page-actions' }, copyPrev, h('button', { class: 'btn-primary btn-sm', id: 'bud-new', onclick: openNew }, icon('plus'), 'Nuevo límite'))),
+          h('div', { class: 'page-actions' }, h('button', { class: 'btn-primary btn-sm', id: 'bud-new', onclick: openNew }, icon('plus'), 'Nuevo límite'), copyPrev)),
         budgets.length ? h('div', { class: 'budgets' }, budgets.map(budgetItem))
           : emptyAction('Sin presupuestos este mes. Ponle límite a Mercado o Salidas para empezar.', 'Crear un límite', openNew),
       ];
@@ -876,7 +903,7 @@ const FinanzasUI = (() => {
         skPanel('a-list', h('div', { class: 'days' }, h('div', { class: 'day-head' }, sk('sk-line', 'width:3em'), sk('sk-line', 'width:6em')), ...['60%', '45%', '70%', '50%', '40%'].map(skRow))),
         h('div', { class: 'a-side' },
           skPanel('month-sheet', ...[0, 1, 2, 3].map(() => h('div', { class: 'sk-pair' }, sk('sk-line', 'width:6em'), sk('sk-line', 'width:7em')))),
-          store.listRecurring ? skPanel('recurring', ...['7em', '9em'].map((w) => h('div', { class: 'sk-pair' }, sk('sk-line', `width:${w}`), sk('sk-line', 'width:5em')))) : null),
+          store.listRecurring ? skPanel('recurring', ...['60%', '75%'].map(skRow)) : null),
       ],
       presupuestos: () => [skHead(), h('div', { class: 'budgets' }, ['30%', '40%', '25%'].map(skBudget))],
       metas: () => [skHead(), h('div', { class: 'budgets' }, ['35%', '45%'].map(skBudget))],
