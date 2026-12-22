@@ -99,7 +99,7 @@
   [data-theme="edo"] h1 { font-size: 2.1rem; }
   [data-theme="edo"] .auth-bg { background-image: url(/edo/noche-h.svg); }
   [data-theme="edo"] .auth-wrap { align-content: center; justify-items: start; padding-left: 8vw; padding-bottom: 24px; }
-  [data-theme="edo"] .auth-bg::after { content: "大福帳" / ""; position: absolute; left: 47vw; top: 7vh; writing-mode: vertical-rl; font: 400 min(12.5vh, 9vw)/1 Boku, serif; color: var(--bone); }
+  [data-theme="edo"] .auth-bg::after { content: "大福帳" / ""; position: absolute; left: calc(8vw + 460px); top: 7vh; writing-mode: vertical-rl; font: 400 min(12.5vh, 9vw)/1 Boku, serif; color: var(--bone); }
   [data-theme="edo"] .tab[aria-selected="true"]::before { background: var(--accent); }
   [data-theme="edo"] .tab .tab-ic { background: none !important; }
   [data-theme="edo"] .tab[aria-selected="true"] .tab-ic { color: #ec5a41; }
