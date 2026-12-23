@@ -141,7 +141,10 @@ const Api = (() => {
     if (bg) return;
     bg = h('div', { class: 'auth-bg', 'aria-hidden': 'true' });
     document.body.prepend(bg);
-    if (Yak.edo()) { bg.dragon = Yak.full(bg); if (swim) Yak.swimIn(bg.dragon); }
+    const d3 = Yak.on() && Dragon3D.supported();
+    document.body.classList.toggle('d3', d3);
+    if (d3) bg.dragon = Dragon3D.mount(bg, { onFail: () => { if (bg?.dragon?.is3d) { hideBg(); showBg(true); } } });
+    else if (Yak.edo()) { bg.dragon = Yak.full(bg); if (swim) Yak.swimIn(bg.dragon); }
     else {
       const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
       // Versión vertical para celular y horizontal para pantallas anchas (así no se recorta el gráfico).
@@ -160,14 +163,14 @@ const Api = (() => {
       if (!reduce) video.play().catch(sync);
     }
   }
-  function hideBg() { bg?.toggle?.remove(); bg?.remove(); bg = null; }
+  function hideBg() { document.body.classList.remove('d3'); bg?.dragon?.destroy?.(); bg?.toggle?.remove(); bg?.remove(); bg = null; }
   // Al girar el celular o cambiar el ancho, el dragón se vuelve a acomodar (el teclado solo cambia el alto).
   let lastW = innerWidth;
-  window.addEventListener('resize', () => { if (innerWidth === lastW) return; lastW = innerWidth; if (bg?.dragon) { hideBg(); showBg(false); } });
+  window.addEventListener('resize', () => { if (innerWidth === lastW) return; lastW = innerWidth; if (bg?.dragon && !bg.dragon.is3d) { hideBg(); showBg(false); } });
 
   const start = (user) => {
-    if (!bg?.dragon || !Yak.on()) { hideBg(); return mountApp(user); }
-    const box = bg; bg = null; Yak.markToday(); // lo quita la propia animación
+    if (!bg?.dragon || !Yak.on() || (bg.dragon.is3d && !bg.dragon.live)) { hideBg(); return mountApp(user); }
+    const box = bg; bg = null; document.body.classList.remove('d3'); Yak.markToday(); // lo quita la propia animación
     return Yak.bite(box.dragon, box, root.querySelector('.auth'), () => mountApp(user));
   };
   const mountApp = (user) => ui = mount(root, Api.store, {

@@ -1,0 +1,97 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Dragón en vivo</title><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+*{box-sizing:border-box;margin:0}html,body{height:100%;background:#0a0d15;color:#f3e6c8;font:500 15px/1.4 system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+#esc{position:fixed;inset:0;overflow:hidden;touch-action:none}
+#luna{position:absolute;border-radius:50%;background:#d6ae56}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#fps{position:absolute;top:calc(12px + env(safe-area-inset-top));left:12px;padding:8px 12px;border-radius:10px;background:rgba(10,13,21,.82);font-variant-numeric:tabular-nums;pointer-events:none}
+#fps b{font-size:20px;color:#ffcf62}
+#esc::after{content:"";position:absolute;left:0;right:0;bottom:0;height:210px;background:linear-gradient(transparent,#0a0d15 78%);pointer-events:none}#pie{z-index:1;position:absolute;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));max-width:420px;margin:auto}
+#pie p{text-align:center;margin-bottom:12px;text-shadow:0 1px 6px #0a0d15,0 0 14px #0a0d15}
+.bs{display:flex;gap:10px}
+button{flex:1;min-height:50px;border-radius:12px;border:1px solid #d6ae56;background:#0f1524;color:#f3e6c8;font:600 16px system-ui,sans-serif;cursor:pointer;transition:scale .12s ease-out}
+button:active{scale:.96}button:focus-visible{outline:3px solid #ffcf62;outline-offset:2px}button.r{background:#b3172f;border-color:#e2364c;color:#fff}
+#flash{z-index:2;position:absolute;inset:0;background:#7a0f20;opacity:0;pointer-events:none}
+#sk{z-index:3;position:absolute;inset:0;background:#0a0d15;transition:opacity .4s}#sk.no{opacity:0;pointer-events:none}
+#sk i{position:absolute;background:#1a2136;animation:p 1.2s ease-in-out infinite alternate}
+#sk span{position:absolute;left:0;right:0;bottom:24%;text-align:center}@keyframes p{to{opacity:.45}}
+@media(prefers-reduced-motion:reduce){#sk i{animation:none}}
+</style></head><body><div id="esc"><div id="luna"></div><canvas id="c" aria-label="Dragón japonés en 3D que sigue tu dedo" role="img"></canvas><div id="flash"></div>
+<div id="fps"><b id="n">–</b> cuadros/s<br><small id="d"></small></div>
+<div id="pie"><p id="h">Mueve el dedo: te sigue con la cabeza y los ojos</p><div class="bs"><button id="rg">Rugir</button><button id="mo" class="r">Morder</button></div></div>
+<div id="sk"><i style="width:62vmin;height:62vmin;border-radius:50%;left:50%;top:12%;margin-left:-26vmin"></i><i style="width:46vmin;height:22vmin;border-radius:40% 30% 50% 30%;left:20%;top:30%;background:#27324f"></i><span>Despertando al dragón…</span></div></div>
+<script>
+const META=__M__,VB="__V__",IB="__I__";
+const $=i=>document.getElementById(i),cv=$('c');
+const un=async b=>{const s=atob(b),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return new Response(new Blob([a]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()};
+const VS=`attribute vec4 p;attribute vec4 n;attribute vec4 c;attribute vec4 u;attribute vec2 q;
+uniform mat4 VP;uniform mat3 R;uniform vec3 tr;uniform float t,jw,li,ho;uniform mat3 E;uniform vec3 VD;varying vec3 vN;varying vec4 vC;
+mat3 ry(float a){float c=cos(a),s=sin(a);return mat3(c,0.,-s,0.,1.,0.,s,0.,c);}mat3 rx(float a){float c=cos(a),s=sin(a);return mat3(1.,0.,0.,0.,c,s,0.,-s,c);}
+void main(){vec3 P=p.xyz*5.5,N=n.xyz;float k=floor(p.w*32767.+.5),w=n.w;
+const vec3 JP=vec3(.55,0.,-.05);const vec3 PIV=vec3(1.75,.03,.12);
+if(k==1.){mat3 J=ry(-jw);P=J*(P-JP)+JP;N=J*N;}
+else if(k>1.){float sd=(k==2.||k==4.)?1.:-1.;vec3 C=vec3(-.065,sd*.395,.44);mat3 M=k<4.?E:rx(-sd*1.36*li);P=M*(P-C)+C;N=M*N;}
+if(w>0.){float ph=p.x*5.5*1.9+p.y*5.5*1.3;P+=vec3(.25*cos(ph-t),.8*sin(ph*1.1-t+.8),sin(ph-t)+.35*sin(ph*2.1-2.*t))*.17*pow(w,1.5);}
+vec3 H=R*(P-PIV)+PIV+tr,HN=R*N;
+if(q.x>=0.){float i=q.x*229.;float g=smoothstep(8.,95.,i),b=1.-smoothstep(0.,80.,i);
+P=mix(P,H,b)+g*(u.xyz*.17*sin(6.2832*i/105.-t)+VD*.12*cos(6.2832*i/130.-t));N=mix(N,HN,b);}else{P=H;N=HN;}
+N=normalize(N);vN=N;vC=c;vec4 o=VP*vec4(P,1.);
+if(ho>0.){vec4 e=VP*vec4(P+N*.02,1.);o=e;}gl_Position=o;}`;
+const FS=`precision highp float;varying vec3 vN;varying vec4 vC;uniform vec3 L,V;uniform float ho;
+void main(){if(ho>0.){gl_FragColor=vec4(.02,.024,.04,1.);return;}
+vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;float d=dot(N,L)-.26+(vC.a-.62)*.75;float s=smoothstep(-.03,.03,d);
+float sp=smoothstep(.955,.965,dot(reflect(-L,N),V))*s;
+vec3 c=vC.rgb*mix(.56,1.04,s);c+=sp*vec3(.22,.19,.13);gl_FragColor=vec4(c,1.);}`;
+const PV=`attribute vec4 s;uniform mat4 VP;uniform float t,dp;varying float a;varying float k;void main(){float q=fract(t*s.w+s.z);vec3 P=vec3(.1+s.x*.78+.35*sin(6.28*(q+s.z)),-s.x*.62+s.y,-5.6+q*9.6);gl_Position=VP*vec4(P,1.);a=sin(q*3.14);k=s.z;gl_PointSize=dp*(1.5+4.*fract(s.z*7.3))*a;}`,
+PF=`precision mediump float;varying float a;varying float k;void main(){if(length(gl_PointCoord-.5)>.5)discard;gl_FragColor=vec4(fract(k*3.7)>.3?vec3(1.,.81,.38):vec3(.89,.21,.3),1.);}`;
+const sub=(a,b)=>a.map((x,i)=>x-b[i]),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],nz=a=>{const l=Math.hypot(...a);return a.map(x=>x/l)};
+const mul=(a,b)=>{const o=new Float32Array(16);for(let i=0;i<4;i++)for(let j=0;j<4;j++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+j]*b[i*4+k];o[i*4+j]=s}return o};
+const m3=(a,b)=>{const o=Array(9).fill(0);for(let i=0;i<3;i++)for(let j=0;j<3;j++)for(let k=0;k<3;k++)o[i*3+j]+=a[k*3+j]*b[i*3+k];return o};
+const RX=a=>{const c=Math.cos(a),s=Math.sin(a);return[1,0,0,0,c,s,0,-s,c]},RY=a=>{const c=Math.cos(a),s=Math.sin(a);return[c,0,-s,0,1,0,s,0,c]},RZ=a=>{const c=Math.cos(a),s=Math.sin(a);return[c,s,0,-s,c,0,0,0,1]};
+(async()=>{
+const gl=cv.getContext('webgl',{antialias:true,alpha:true,premultipliedAlpha:true,powerPreference:'high-performance'});
+if(!gl||!gl.getExtension('OES_element_index_uint')||!window.DecompressionStream){document.querySelector('#sk span').textContent='Este navegador no puede mostrar el 3D en vivo';return}
+const [vb,ib]=await Promise.all([un(VB),un(IB)]);
+const pr=(v,f)=>{const P=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const S=gl.createShader(t);gl.shaderSource(S,s);gl.compileShader(S);if(!gl.getShaderParameter(S,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(S));gl.attachShader(P,S)}gl.linkProgram(P);if(!gl.getProgramParameter(P,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(P));const u={},n=gl.getProgramParameter(P,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const x=gl.getActiveUniform(P,i).name;u[x]=gl.getUniformLocation(P,x)}return{P,u,a:x=>gl.getAttribLocation(P,x)}};
+const A=pr(VS,FS),S=pr(PV,PF),bv=gl.createBuffer(),bi=gl.createBuffer(),bs=gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER,bv);gl.bufferData(gl.ARRAY_BUFFER,vb,gl.STATIC_DRAW);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,bi);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,ib,gl.STATIC_DRAW);
+// la pieza (k) viaja aparte porque es entero sin signo
+const NS=36,sp=new Float32Array(NS*4);for(let i=0;i<NS;i++)sp.set([Math.random()*6.8-3.4,Math.random()*6-2.5,Math.random(),.05+.09*Math.random()],i*4);gl.bindBuffer(gl.ARRAY_BUFFER,bs);gl.bufferData(gl.ARRAY_BUFFER,sp,gl.STATIC_DRAW);
+let dpr=Math.min(2,devicePixelRatio||1),W=0,H=0,cam=[-6.6,-8.2,.6];
+const size=()=>{const w=innerWidth,h=innerHeight;W=cv.width=Math.round(w*dpr);H=cv.height=Math.round(h*dpr)};addEventListener('resize',size);size();
+const view=()=>{const wide=innerWidth>innerHeight,tg=wide?[.1,-.1,.0]:[.12,-.13,-.85],f=nz(sub(tg,cam)),r=nz(cr(f,[0,0,1])),u=cr(r,f),as=W/H,fl=wide?2.35:Math.min(1.95,1.95*as/.5625*1.0),n=.5,F=60;
+const Vm=new Float32Array([r[0],u[0],-f[0],0,r[1],u[1],-f[1],0,r[2],u[2],-f[2],0,-dot(r,cam),-dot(u,cam),dot(f,cam),1]),Pm=new Float32Array([fl/as,0,0,0,0,fl,0,0,0,0,(F+n)/(n-F),-1,0,0,2*F*n/(n-F),0]);
+const VP=mul(Pm,Vm),pj=p=>{const w=VP[3]*p[0]+VP[7]*p[1]+VP[11]*p[2]+VP[15];return[(VP[0]*p[0]+VP[4]*p[1]+VP[8]*p[2]+VP[12])/w,(VP[1]*p[0]+VP[5]*p[1]+VP[9]*p[2]+VP[13])/w]};
+const hd=pj([-.2,0,.4]),R=(wide?.40:.215)*innerHeight*(wide?1:Math.min(1,as/.5625)),l=$('luna').style,mx=((hd[0]+1)/2)*innerWidth+R*.42,my=((1-hd[1])/2)*innerHeight-R*.18;l.width=l.height=2*R+'px';l.transform=`translate(${mx-R}px,${my-R}px)`;return{VP,hd,f:f.map(x=>-x)}};
+let vw=view();addEventListener('resize',()=>vw=view());
+let ptr=null,lastP=0;const mv=e=>{ptr=[e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2];lastP=performance.now()};
+const esc=$('esc');esc.addEventListener('pointermove',mv);let dn=0;esc.addEventListener('pointerdown',e=>{mv(e);if(!e.target.closest('button')){roar=performance.now()}});
+let roar=-1e5,bite=-1e5,yaw=0,pit=0,ey=0,ep=0,jaw=0,nextB=2500,bl=-1e5,T=0,last=0,fr=0,ft=0,slow=0;
+$('rg').onclick=()=>roar=performance.now();$('mo').onclick=()=>{if(performance.now()-bite>1900)bite=performance.now()};
+const st=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
+const at=(P,l,n,ty,no,o,s=24)=>{const i=P.a(l);if(i<0)return;gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,ty,no,s,o)};
+const Lt=nz(META.light),VD=nz([.62,.77,-.12]);
+const draw=now=>{requestAnimationFrame(draw);if(document.hidden)return;const dt=Math.min(.1,(now-last)/1000||.016);last=now;T+=dt;
+ fr++;if(now-ft>700){const f=Math.round(fr*1000/(now-ft));if(ft){$('n').textContent=f;$('d').textContent=W+'×'+H;slow=f<42?slow+1:0;if(slow>=2&&dpr>1){dpr=Math.max(1,dpr-.35);size();vw=view();slow=0}}fr=0;ft=now}
+ const idle=now-lastP>4000||!ptr;let ty=.10*Math.sin(T*.8),tp=.06*Math.sin(T*1.1+1),tey=0,tep=0;
+ if(!idle){const dx=ptr[0]-vw.hd[0],dy=ptr[1]-vw.hd[1];ty=Math.max(-.22,Math.min(.85,.30+dx*.75));tp=Math.max(-.42,Math.min(.40,dy*.55));tey=Math.max(-.32,Math.min(.32,dx*.45));tep=Math.max(-.25,Math.min(.25,dy*.4))}
+ const rt=(now-roar)/1000,rr=rt<1.5?st(0,.18,rt)*(1-st(.95,1.5,rt)):0,bt=(now-bite)/1000,on=bt<1.9,ln=on?Math.pow(st(.28,.62,bt),1.6)*(1-st(.85,1.6,bt)):0,wd=on?st(0,.26,bt)*(1-st(.26,.5,bt)):0,op=on?st(.05,.4,bt)*(1-st(.60,.69,bt)):0;
+ if(on&&bt<1.2){ty=.72;tp=.02}
+ const k=1-Math.exp(-dt*(on?14:6)),ke=1-Math.exp(-dt*14);yaw+=(ty-yaw)*k;pit+=(tp-pit)*k;ey+=(tey-ey)*ke;ep+=(tep-ep)*ke;
+ const jt=.05*Math.sin(T*1.5+.6)-.10+rr*.44+op*.42-(on&&bt>.6&&bt<.95?.22:0);jaw+=(jt-jaw)*(1-Math.exp(-dt*26));
+ if(now>nextB){bl=now;nextB=now+2200+Math.random()*3500}const b=(now-bl)/1000,li=b<.24?Math.sin(b/.24*Math.PI):0;
+ const sh=rr*Math.sin(T*62)*.012,rm=m3(RZ(yaw+.05*Math.sin(T*1.1)+sh),m3(RY(pit+rr*.13+op*.06),RX(.05*Math.sin(T*.9+2)+sh)));
+ const tc=nz(sub(cam,[-.3,0,.1])),tr=[.09*Math.sin(T+.5)+tc[0]*(ln*6.6-wd*.5+rr*.4)-.78*1.3*ln,.05*Math.cos(T)+tc[1]*(ln*6.6-wd*.5+rr*.4)+.62*1.3*ln,.11*Math.sin(T*1.1)+tc[2]*ln*3-ln*.25];
+ $('flash').style.opacity=on?Math.max(0,1-Math.abs(bt-.70)/.13)*.9:0;
+ gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(16640);gl.enable(gl.DEPTH_TEST);
+ gl.useProgram(A.P);gl.bindBuffer(gl.ARRAY_BUFFER,bv);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,bi);
+ at(A,'p',4,gl.SHORT,true,0);at(A,'n',4,gl.BYTE,true,8);at(A,'c',4,gl.UNSIGNED_BYTE,true,12);at(A,'u',4,gl.BYTE,true,16);at(A,'q',2,gl.SHORT,true,20);
+ const u=A.u;gl.uniformMatrix4fv(u.VP,false,vw.VP);gl.uniformMatrix3fv(u.R,false,rm);gl.uniform3fv(u.tr,tr);gl.uniform1f(u.t,T*1.75);gl.uniform1f(u.jw,jaw);gl.uniform1f(u.li,li);gl.uniformMatrix3fv(u.E,false,m3(RZ(ey),RY(ep)));gl.uniform3fv(u.VD,VD);gl.uniform3fv(u.L,Lt);gl.uniform3fv(u.V,vw.f);
+ gl.disable(gl.CULL_FACE);gl.uniform1f(u.ho,0);gl.drawElements(gl.TRIANGLES,META.n,gl.UNSIGNED_INT,0);
+ gl.enable(gl.CULL_FACE);gl.cullFace(gl.FRONT);gl.uniform1f(u.ho,1);gl.drawElements(gl.TRIANGLES,META.n0,gl.UNSIGNED_INT,0);gl.disable(gl.CULL_FACE);
+ for(let i=0;i<5;i++)gl.disableVertexAttribArray(i);
+ gl.useProgram(S.P);gl.bindBuffer(gl.ARRAY_BUFFER,bs);at(S,'s',4,gl.FLOAT,false,0,16);gl.uniformMatrix4fv(S.u.VP,false,vw.VP);gl.uniform1f(S.u.t,T);gl.uniform1f(S.u.dp,dpr);gl.drawArrays(gl.POINTS,0,NS);gl.disableVertexAttribArray(S.a('s'));
+ if(!draw.ok){draw.ok=1;$('sk').classList.add('no')}};
+requestAnimationFrame(draw);
+})().catch(e=>{document.querySelector('#sk span').textContent='No se pudo iniciar el 3D: '+e.message});
+</script></body></html>

@@ -297,6 +297,12 @@ const Yak = (() => {
 
   /* ---------- Entrada: el dragón se come la pantalla. Debajo, la app ya está cargando ---------- */
   async function bite(D, box, card, start) {
+    if (D.is3d) {
+      box.classList.add('yk-over');
+      if (card) gsap.to(card, { y: 60, rotation: 5, scale: .9, opacity: 0, duration: .28, delay: .08, ease: 'power3.in' });
+      const hit = D.bite(); await wait(.34); start(); await hit;
+      flash('#e3243f', 1); D.destroy(); box.remove(); shake(1.5); sparks(innerWidth / 2, innerHeight * .4, 60); return;
+    }
     D.fast = true; box.classList.add('yk-over');
     gsap.to(D, { jaw: .18, ox: 34, oy: 16, duration: .3, ease: 'power2.out' });
     if (card) gsap.to(card, { y: -60, rotation: -7, scale: .9, opacity: 0, duration: .28, delay: .12, ease: 'power3.in' });
@@ -310,6 +316,11 @@ const Yak = (() => {
   const firstToday = () => on() && read('entrada') !== today();
   async function opening(start) {
     save('entrada', today()); const box = el('yk-open', document.body); box.setAttribute('aria-hidden', 'true');
+    if (Dragon3D.supported()) {
+      const D3 = Dragon3D.mount(box, { open: true }), ok = await Promise.race([D3.ready, wait(1.6)]);
+      if (ok === true) { await wait(.55); return bite(D3, box, null, start); }
+      D3.destroy(); box.classList.remove('d3-bg'); box.replaceChildren(); // aún no ha bajado: hoy sale el 2D y mañana ya estará guardado
+    }
     await Promise.race([Promise.all(['atras', 'mandibula', 'arriba'].map((n) => part(n).decode?.().catch(() => {}))), wait(.8)]);
     const D = full(box); await wait(.35); return bite(D, box, null, start);
   }

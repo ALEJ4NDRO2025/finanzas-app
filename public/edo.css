@@ -180,3 +180,12 @@
 .yk-waves, .yk-fx > *, :is(.hero-art, .auth-bg, .yk-open) > canvas, [data-theme="edo"] .big-kanji { will-change: transform; }
 .hero-art, .auth-bg, .yk-open, .yk-fx { contain: strict; }
 .hero-art { contain: layout paint; }
+
+/* Dragón 3D de la entrada (public/dragon3d.js): cabeza y luna arriba, formulario abajo */
+[data-theme="edo"] .d3-bg { background: #0a0d15; }
+.d3-moon { position: absolute; border-radius: 50%; background: #d6ae56; }
+.d3-foto, .d3-bg > .d3-cv { position: absolute; inset: auto; max-width: none; }
+.d3-bg > .d3-cv { opacity: 0; } .d3-bg > .d3-cv.on { opacity: 1; }
+[data-theme="edo"] .d3 .auth-wrap { align-content: end; padding-top: max(236px, 35dvh); padding-bottom: 20px; }
+[data-theme="edo"] .d3 .theme-switch { position: absolute; inset: calc(12px + env(safe-area-inset-top, 0px)) auto auto 12px; }
+@media (min-width: 900px) { [data-theme="edo"] .d3 .auth-wrap { align-content: center; padding-top: 72px; } }
