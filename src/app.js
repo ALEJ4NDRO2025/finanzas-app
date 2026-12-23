@@ -2,6 +2,7 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
+const zlib = require('node:zlib');
 const express = require('express');
 const cookieParser = require('cookie-parser');
 const config = require('./config');
@@ -44,16 +45,32 @@ app.locals.version = VERSION;
 
 // El HTML nunca se guarda en caché; JS y CSS llevan ?v=<hash> en su URL, así que se pueden guardar un año:
 // cuando cambian, cambia la URL y el navegador los descarga de nuevo.
-const sendIndex = (req, res) => { res.setHeader('Cache-Control', 'no-store'); res.type('html').send(INDEX); };
+// Los textos (HTML, JS, CSS, SVG) se comprimen una sola vez al arrancar: pesan la cuarta parte al viajar.
+const br = (b) => zlib.brotliCompressSync(b, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } });
+const PACKED = new Map();
+for (const f of fs.readdirSync(PUBLIC, { recursive: true })) {
+  if (/\.(js|css|svg)$/.test(f) && f !== 'sw.js') PACKED.set(`/${f.split(path.sep).join('/')}`, br(fs.readFileSync(path.join(PUBLIC, f))));
+}
+const INDEX_BR = br(Buffer.from(INDEX));
+const acceptsBr = (req) => /\bbr\b/.test(req.headers['accept-encoding'] || '');
+const sendIndex = (req, res) => {
+  res.setHeader('Cache-Control', 'no-store'); res.vary('Accept-Encoding'); res.type('html');
+  if (!acceptsBr(req)) return res.send(INDEX);
+  res.setHeader('Content-Encoding', 'br'); return res.end(INDEX_BR);
+};
+const cacheFor = (p) => (/(^|[\\/])(sw\.js|offline\.(html|css))$|\.webmanifest$/.test(p) ? 'no-cache' // sin versión en la URL: siempre se revalidan
+  : /[\\/](media|icons|edo)[\\/]/.test(p) && !/dragon3d-/.test(p) ? 'public, max-age=604800' : 'public, max-age=31536000, immutable');
 app.get(['/', '/index.html'], sendIndex);
+app.use((req, res, next) => {
+  const body = (req.method === 'GET' || req.method === 'HEAD') && acceptsBr(req) && PACKED.get(req.path);
+  if (!body) return next();
+  res.vary('Accept-Encoding'); res.type(path.extname(req.path)); res.setHeader('Content-Encoding', 'br');
+  res.setHeader('Cache-Control', cacheFor(req.path)); res.setHeader('Content-Length', body.length);
+  return res.end(req.method === 'HEAD' ? undefined : body);
+});
 app.use(express.static(PUBLIC, {
   index: false,
-  setHeaders(res, filePath, stat) {
-    const media = /[\\/](media|icons|edo)[\\/]/.test(filePath);
-    // Sin versión en la URL: siempre se revalidan para que los cambios lleguen.
-    const fresh = /(sw\.js|offline\.(html|css)|\.webmanifest)$/.test(filePath);
-    res.setHeader('Cache-Control', fresh ? 'no-cache' : media ? 'public, max-age=604800' : 'public, max-age=31536000, immutable');
-  },
+  setHeaders(res, filePath) { res.setHeader('Cache-Control', cacheFor(filePath)); },
 }));
 app.use(notFound);
 app.use(errorHandler);

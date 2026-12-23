@@ -1,6 +1,10 @@
 /* Mis Finanzas — mesa de bolsa de bolsillo.
    Tinta azul-negra como la pantalla del acceso, cifras en Geist Mono, verde y coral solo para lo que sube y baja,
    ámbar de señal para las acciones y las metas. Barra lateral en pantallas anchas; barra inferior con + en celular. */
+/* Letras propias: no se espera a ningún otro sitio para pintar */
+@font-face { font-family: Geist; font-weight: 100 900; font-display: swap; src: url(/fonts/geist-1.woff2) format("woff2"); }
+@font-face { font-family: "Geist Mono"; font-weight: 100 900; font-display: swap; src: url(/fonts/geist-mono-1.woff2) format("woff2"); }
+
 :root {
   --bg: #0d1017;
   --surface: #141922;

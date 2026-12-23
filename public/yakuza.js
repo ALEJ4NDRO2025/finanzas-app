@@ -317,7 +317,7 @@ const Yak = (() => {
   async function opening(start) {
     save('entrada', today()); const box = el('yk-open', document.body); box.setAttribute('aria-hidden', 'true');
     if (Dragon3D.supported()) {
-      const D3 = Dragon3D.mount(box, { open: true }), ok = await Promise.race([D3.ready, wait(1.6)]);
+      const D3 = Dragon3D.mount(box, { open: true }), ok = await Promise.race([D3.ready, wait(1.1)]);
       if (ok === true) { await wait(.55); return bite(D3, box, null, start); }
       D3.destroy(); box.classList.remove('d3-bg'); box.replaceChildren(); // aún no ha bajado: hoy sale el 2D y mañana ya estará guardado
     }
