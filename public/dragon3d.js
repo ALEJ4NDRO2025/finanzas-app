@@ -23,7 +23,7 @@ vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;float d=dot(N,L)-.26+(vC.a-.62)*.75
 float sp=smoothstep(.955,.965,dot(reflect(-L,N),V))*s;
 vec3 c=vC.rgb*mix(.56,1.04,s);c+=sp*vec3(.22,.19,.13);gl_FragColor=vec4(c,1.);}`;
   // Fuego: bocanadas planas con borde de tinta, como en un grabado.
-  const FV = `attribute vec4 f;uniform mat4 VP;uniform float sz;varying float k;void main(){gl_Position=VP*vec4(f.xyz,1.);k=fract(f.w);gl_PointSize=min(240.,sz*(.05+.20*sqrt(k))*(1.-smoothstep(.45,1.,k))*(.6+.7*fract(f.x*37.))/gl_Position.w);}`;
+  const FV = `attribute vec4 f;uniform mat4 VP;uniform float sz;varying float k;void main(){gl_Position=VP*vec4(f.xyz,1.);k=fract(f.w);gl_PointSize=min(320.,sz*(.07+.29*sqrt(k))*(1.-smoothstep(.45,1.,k))*(.6+.7*fract(f.x*37.))/gl_Position.w);}`;
   const FF = `precision mediump float;varying float k;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;vec3 c=k<.22?vec3(1.,.93,.70):k<.45?vec3(.96,.74,.30):k<.70?vec3(.89,.25,.22):vec3(.48,.07,.12);if(d>.43)c*=.35;gl_FragColor=vec4(c,1.);}`;
   const PV = `attribute vec4 s;uniform mat4 VP;uniform float t,dp;varying float a;varying float k;void main(){float q=fract(t*s.w+s.z);vec3 P=vec3(.1+s.x*.78+.35*sin(6.28*(q+s.z)),-s.x*.62+s.y,-5.6+q*9.6);gl_Position=VP*vec4(P,1.);a=sin(q*3.14);k=s.z;gl_PointSize=dp*(1.5+4.*fract(s.z*7.3))*a;}`;
   const PF = `precision mediump float;varying float a;varying float k;void main(){if(length(gl_PointCoord-.5)>.5)discard;gl_FragColor=vec4(fract(k*3.7)>.3?vec3(1.,.81,.38):vec3(.89,.21,.3),1.);}`;
@@ -68,9 +68,9 @@ vec3 c=vC.rgb*mix(.56,1.04,s);c+=sp*vec3(.22,.19,.13);gl_FragColor=vec4(c,1.);}`
     box.classList.add('d3-bg');
     const moon = el('div', 'd3-moon'), img = el('img', 'd3-foto'), cv = el('canvas', 'd3-cv'); el('div', 'yk-waves');
     img.alt = '';
-    // Con el modelo ya guardado, el 3D llega antes que la foto; solo sale si tarda.
-    const late = setTimeout(() => { img.src = '/edo/dragon3d-foto-1.webp'; }, intro ? 500 : 0);
-    let entered; const enter = new Promise((ok) => { entered = ok; }); setTimeout(entered, intro ? 900 : 0);
+    // En la entrada no hay foto: quedan la luna y el mar en calma hasta que él sale, siempre desde abajo.
+    if (intro) img.remove(); else img.src = '/edo/dragon3d-foto-1.webp';
+    let entered; const enter = new Promise((ok) => { entered = ok; }); const tardy = setTimeout(entered, intro ? 3500 : 0); // con internet muy lento, el formulario no lo espera más
     let w = 0, h = 0, S = 0, cx = 0, cy = 0, dpr = Math.min(2, devicePixelRatio || 1), VP = null, gl = null, dead = false, raf = 0;
     function place() {
       w = innerWidth; h = innerHeight; const wide = w >= 900, room = open ? h * .7 : Math.max(290, h - 408); // en teléfono, lo que deja libre el formulario
@@ -96,7 +96,7 @@ vec3 c=vC.rgb*mix(.56,1.04,s);c+=sp*vec3(.22,.19,.13);gl_FragColor=vec4(c,1.);}`
     const resize = () => { if (innerWidth === lastW) return; lastW = innerWidth; place(); }; // el teclado solo cambia el alto
     addEventListener('pointermove', move, { passive: true }); addEventListener('pointerdown', down, { passive: true }); addEventListener('resize', resize);
     function destroy() {
-      if (dead) return; dead = true; cancelAnimationFrame(raf); removeEventListener('pointermove', move); removeEventListener('pointerdown', down); removeEventListener('resize', resize); removeEventListener('focusin', focus); removeEventListener('input', focus); clearTimeout(late); entered();
+      if (dead) return; dead = true; cancelAnimationFrame(raf); removeEventListener('pointermove', move); removeEventListener('pointerdown', down); removeEventListener('resize', resize); removeEventListener('focusin', focus); removeEventListener('input', focus); clearTimeout(tardy); entered();
       gl?.getExtension('WEBGL_lose_context')?.loseContext();
     }
     const fail = (forever) => { if (dead) return; if (forever) save('sin-3d', '1'); can = false; destroy(); if (onBite) { const f = onBite; onBite = null; f(); } else onFail?.(); };
@@ -117,7 +117,7 @@ vec3 c=vC.rgb*mix(.56,1.04,s);c+=sp*vec3(.22,.19,.13);gl_FragColor=vec4(c,1.);}`
       const bv = buffer(gl.ARRAY_BUFFER, new Uint8Array(buf, 0, VBYTES)), bi = buffer(gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(buf, VBYTES));
       const NS = 30, sp = new Float32Array(NS * 4); for (let i = 0; i < NS; i++) sp.set([Math.random() * 6.8 - 3.4, Math.random() * 6 - 2.5, Math.random(), .05 + .09 * Math.random()], i * 4);
       const bs = buffer(gl.ARRAY_BUFFER, sp);
-      const NF = 170, fire = Array.from({ length: NF }, () => ({ k: 2 })), fa = new Float32Array(NF * 4), bf = buffer(gl.ARRAY_BUFFER, fa), af = gl.getAttribLocation(C.P, 'f'); let ember = 0;
+      const NF = 200, fire = Array.from({ length: NF }, () => ({ k: 2 })), fa = new Float32Array(NF * 4), bf = buffer(gl.ARRAY_BUFFER, fa), af = gl.getAttribLocation(C.P, 'f'); let ember = 0;
       const layout = [['p', 4, gl.SHORT, 0], ['n', 4, gl.BYTE, 8], ['c', 4, gl.UNSIGNED_BYTE, 12], ['u', 4, gl.BYTE, 16], ['q', 2, gl.SHORT, 20]].map(([k, ...r]) => [gl.getAttribLocation(A.P, k), ...r]);
       const as = gl.getAttribLocation(B.P, 's'), light = unit(LIGHT), VD = unit([.62, .77, -.12]), back = F.map((x) => -x), toCam = unit(sub(CAM, [-.3, 0, .1]));
       gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0);
@@ -133,9 +133,9 @@ vec3 c=vC.rgb*mix(.56,1.04,s);c+=sp*vec3(.22,.19,.13);gl_FragColor=vec4(c,1.);}`
           if (awful >= 3 && biteAt > T) return fail(true);
         }
         // Entrada: sale del mar de frente, ruge con fuego y se acomoda en su sitio.
-        if (!draw.ok) { rise = intro && !img.src; if (rise) { yaw = .72; roarAt = .55; } else if (!open) roarAt = .5; }
+        if (!draw.ok) { rise = intro; T = 0; if (rise) { yaw = .72; roarAt = .55; } else if (!open) roarAt = .5; }
         const up = rise ? 1 - (1 - clamp(T / .8, 0, 1)) ** 3 : 1, near = rise ? 1 - step(1.35, 2.15, T) : 0;
-        if (rise && T > 1.3) entered();
+        if (rise && T > 1.75) entered();
         // Solo, no se queda quieto: vigila a los lados y cada tanto se acerca y ruge.
         if (T > next && biteAt > T) { roarAt = T; peek = T; next = T + 6 + Math.random() * 4; }
         const pk = T - peek, face = peek && pk < 1.9 ? step(0, .3, pk) * (1 - step(1.4, 1.9, pk)) : 0;
@@ -168,7 +168,7 @@ vec3 c=vC.rgb*mix(.56,1.04,s);c+=sp*vec3(.22,.19,.13);gl_FragColor=vec4(c,1.);}`
         // Fuego: nace en la boca mientras ruge y sube al apagarse.
         const H = (p) => { const q = [p[0] - 1.75, p[1] - .03, p[2] - .12]; return [0, 1, 2].map((i) => RM[i] * q[0] + RM[3 + i] * q[1] + RM[6 + i] * q[2] + [1.75, .03, .12][i] + tr[i]); };
         if (rt > .16 && rt < 1.05 && !on) {
-          ember += dt * 190; const m = H([-1.02, 0, -.20]), v = unit(sub(H([-2.1, 0, -1.15]), m));
+          ember += dt * 210; const m = H([-1.02, 0, -.20]), v = unit(sub(H([-2.1, 0, -1.15]), m));
           for (const q of fire) { if (ember < 1) break; if (q.k < 1) continue; ember--; const s = 2.6 + Math.random() * 3.2; q.k = 0; q.l = .5 + Math.random() * .35; q.p = m.map((x) => x + (Math.random() - .5) * .12); q.v = v.map((x) => x * s + (Math.random() - .5) * 1.9); }
         }
         let alive = 0;
@@ -177,7 +177,7 @@ vec3 c=vC.rgb*mix(.56,1.04,s);c+=sp*vec3(.22,.19,.13);gl_FragColor=vec4(c,1.);}`
           gl.useProgram(C.P); gl.bindBuffer(gl.ARRAY_BUFFER, bf); gl.bufferData(gl.ARRAY_BUFFER, fa, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(af); gl.vertexAttribPointer(af, 4, gl.FLOAT, false, 16, 0);
           gl.uniformMatrix4fv(C.u.VP, false, VP); gl.uniform1f(C.u.sz, 2 * S * dpr); gl.drawArrays(gl.POINTS, 0, alive); gl.disableVertexAttribArray(af);
         }
-        if (!draw.ok) { draw.ok = true; clearTimeout(late); if (!rise) entered(); img.remove(); cv.classList.add('on'); }
+        if (!draw.ok) { draw.ok = true; if (rise) clearTimeout(tardy); else entered(); img.remove(); cv.classList.add('on'); }
         if (on && bt > .68 && onBite) { const f = onBite; onBite = null; f(); }
       }
       raf = requestAnimationFrame(draw);
@@ -187,6 +187,7 @@ vec3 c=vC.rgb*mix(.56,1.04,s);c+=sp*vec3(.22,.19,.13);gl_FragColor=vec4(c,1.);}`
     return {
       ready, destroy, is3d: true,
       enter, // se cumple cuando ya puede aparecer el formulario
+      watch: () => { ptr = wide ? [-.5, -.15] : [-.04, -.36]; lastP = T - 2.4; }, // mira hacia el formulario un momento
       shy: (v) => { shyTo = v ? 1 : 0; }, // cierra los ojos mientras la contraseña está a la vista
       get live() { return !dead && !!gl && cv.classList.contains('on'); },
       // Se lanza y muerde. Se cumple justo cuando cierra la boca.

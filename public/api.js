@@ -136,6 +136,7 @@ const Api = (() => {
   }
 
   // Se pregunta por la sesión a la vez que se pide el token, para no hacer un viaje detrás de otro.
+  if (Yak.on() && Dragon3D.supported()) Dragon3D.load().catch(() => {}); // el dragón va bajando mientras tanto
   let offline = false;
   Api.ready = Api.call('GET', '/api/auth/csrf').catch((e) => { offline ||= e instanceof TypeError; });
   const session = Api.call('GET', '/api/auth/me').then((r) => r.user, (e) => { offline ||= e instanceof TypeError; return null; });
@@ -169,14 +170,14 @@ const Api = (() => {
       if (!reduce) video.play().catch(sync);
     }
   }
-  function hideBg() { document.body.classList.remove('d3', 'd3-espera'); bg?.dragon?.destroy?.(); bg?.toggle?.remove(); bg?.remove(); bg = null; }
+  function hideBg() { Yak.calm(); document.body.classList.remove('d3', 'd3-espera'); bg?.dragon?.destroy?.(); bg?.toggle?.remove(); bg?.remove(); bg = null; }
   // Al girar el celular o cambiar el ancho, el dragón se vuelve a acomodar (el teclado solo cambia el alto).
   let lastW = innerWidth;
   window.addEventListener('resize', () => { if (innerWidth === lastW) return; lastW = innerWidth; if (bg?.dragon && !bg.dragon.is3d) { hideBg(); showBg(false); } });
 
   const start = (user) => {
     if (!bg?.dragon || !Yak.on() || (bg.dragon.is3d && !bg.dragon.live)) { hideBg(); return mountApp(user); }
-    const box = bg; bg = null; document.body.classList.remove('d3', 'd3-espera'); Yak.markToday(); // lo quita la propia animación
+    const box = bg; bg = null; Yak.calm(); document.body.classList.remove('d3', 'd3-espera'); Yak.markToday(); // lo quita la propia animación
     return Yak.bite(box.dragon, box, root.querySelector('.auth'), () => mountApp(user));
   };
   const mountApp = (user) => ui = mount(root, Api.store, {
@@ -278,7 +279,11 @@ const Api = (() => {
       h('div', { class: 'auth-links' },
         mode === 'login' ? h('button', { class: 'btn-ghost', onclick: () => authScreen('recover') }, 'Olvidé mi contraseña') : null,
         document.documentElement.dataset.registro === 'cerrado' && !isReg && !isRec ? null : h('button', { class: 'btn-ghost', onclick: () => authScreen(isReg || isRec ? 'login' : 'register') }, isReg || isRec ? 'Volver a entrar' : 'Crear una cuenta nueva'))), themeButton(mode)));
-    const card = root.querySelector('.auth'), first = isReg ? name : email, show = () => { document.body.classList.remove('d3-espera'); if (card.isConnected) { if (innerWidth >= 900) first.focus({ preventScroll: true }); Motion.auth(card); } };
+    const card = root.querySelector('.auth'), first = isReg ? name : email, show = () => {
+      const sea = document.body.classList.contains('d3-espera'); document.body.classList.remove('d3-espera'); if (!card.isConnected) return;
+      if (innerWidth >= 900) first.focus({ preventScroll: true });
+      if (sea) { Yak.surface(card); bg?.dragon?.watch?.(); } else Motion.auth(card);
+    };
     // En la entrada con dragón, el formulario sube cuando él se acomoda. Un toque lo adelanta.
     if (document.body.classList.contains('d3-espera')) { let done = false; const once = () => { if (!done) { done = true; show(); } }; bg.dragon.enter.then(once); addEventListener('pointerdown', once, { once: true }); }
     else show();

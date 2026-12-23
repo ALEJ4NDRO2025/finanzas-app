@@ -311,6 +311,31 @@ const Yak = (() => {
     gsap.to(D, { jaw: .72, zoom: big ? 3.6 : 5.2, ox: innerWidth * (big ? .1 : .48), oy: -innerHeight * (big ? .02 : .24), duration: .42, ease: 'power4.in' });
     await wait(.42); flash('#e3243f', 1); D.run = false; box.remove(); shake(1.5); sparks(innerWidth / 2, innerHeight * .4, 60);
   }
+  /* ---------- El formulario sale del mar, detrás del dragón ---------- */
+  function drops(x, y, n, up) {
+    for (let i = 0; i < n; i++) {
+      const d = el('yk-drop', fx()), s = 6 + Math.random() * 13, a = (Math.random() - .5) * 2.1, v = up * (.45 + Math.random() * .75);
+      Object.assign(d.style, { width: `${s}px`, height: `${s * 1.35}px` }); d.classList.toggle('gold', i % 5 === 0);
+      const x0 = x + (Math.random() - .5) * Math.min(innerWidth * .8, 380), t = .75 + Math.random() * .45;
+      gsap.fromTo(d, { x: x0, y, scale: .4, rotation: a * 40 }, { x: x0 + Math.sin(a) * v * .55, scale: 1, rotation: -a * 40, duration: t, ease: 'none' });
+      gsap.to(d, { y: y - v, duration: t * .45, ease: 'power2.out' }); gsap.to(d, { y: innerHeight + 30, duration: t * .55, delay: t * .45, ease: 'power2.in', onComplete: () => d.remove() });
+    }
+  }
+  function surface(card) {
+    document.querySelector('.yk-sea')?.remove();
+    const sea = el('yk-sea', document.body), r = card.getBoundingClientRect(), H = innerHeight, x = r.left + r.width / 2, wrap = card.parentElement;
+    sea.setAttribute('aria-hidden', 'true'); el('yk-waves', sea); wrap.classList.add('yk-under');
+    return gsap.timeline({ onComplete: () => { wrap.classList.remove('yk-under'); gsap.set(card, { clearProps: 'transform' }); } })
+      .set(card, { y: H - r.top + 30, rotation: -5, transformOrigin: '50% 100%' })
+      .fromTo(sea, { y: 0 }, { y: -46, duration: .34, ease: 'sine.inOut' }, 0)                     // el mar se hincha
+      .add(() => { drops(x, H - 110, 26, 300); shake(.5); }, .30)
+      .to(card, { y: -26, rotation: 1.6, duration: .72, ease: 'power3.out' }, .28)                 // sale con impulso
+      .add(() => drops(x, H - 90, 14, 170), .52)
+      .to(sea, { y: 14, duration: .5, ease: 'sine.inOut' }, .42)
+      .to(card, { y: 5, rotation: -.5, duration: .36, ease: 'sine.inOut' }, 1.0).to(card, { y: 0, rotation: 0, duration: .34, ease: 'sine.inOut' }, 1.36) // y flota hasta quedarse quieto
+      .to(sea, { y: () => sea.offsetHeight - 26, duration: .75, ease: 'sine.inOut' }, .92);       // el agua baja y queda en el borde
+  }
+  const calm = () => document.querySelector('.yk-sea')?.remove();
   // Con la sesión abierta, la entrada sale solo la primera vez del día.
   const today = () => new Date().toLocaleDateString('en-CA');
   const firstToday = () => on() && read('entrada') !== today();
@@ -332,5 +357,5 @@ const Yak = (() => {
   }
 
   if (edo()) ['atras', 'mandibula', 'arriba'].forEach(part);
-  return { on, edo, level, setLevel: (v) => save('intensidad', v), banner, full, swimIn, bite, opening, firstToday, markToday: () => save('entrada', today()), capture, cut, arrive, deal, broken, goal };
+  return { on, edo, level, setLevel: (v) => save('intensidad', v), banner, full, swimIn, surface, calm, bite, opening, firstToday, markToday: () => save('entrada', today()), capture, cut, arrive, deal, broken, goal };
 })();
