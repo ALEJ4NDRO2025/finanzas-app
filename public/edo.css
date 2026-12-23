@@ -187,7 +187,6 @@
 .d3-foto, .d3-bg > .d3-cv { position: absolute; inset: auto; max-width: none; }
 .d3-bg > .d3-cv { opacity: 0; transition: opacity .22s; } .d3-bg > .d3-cv.on { opacity: 1; }
 [data-theme="edo"] .d3 .auth-wrap { align-content: end; padding-top: 290px; padding-bottom: 12px; }
-[data-theme="edo"] .d3 .theme-switch { position: absolute; inset: calc(12px + env(safe-area-inset-top, 0px)) auto auto 12px; }
 .d3-espera .auth { visibility: hidden; }
 @media (max-width: 899px) {
   [data-theme="edo"] .d3 .auth { padding: 18px 20px 26px; gap: 10px; }
@@ -196,7 +195,6 @@
   .d3 .is-login .auth-intro { display: none; }
   .d3 .is-login .auth-links { flex-wrap: nowrap; }
   .d3 .is-login .auth-links .btn-ghost { padding: 0 8px; font-size: .84rem; white-space: nowrap; }
-  [data-theme="edo"] .d3 .theme-switch { width: 44px; min-height: 44px; padding: 0; overflow: hidden; font-size: 0; justify-content: center; gap: 0; }
 }
 @media (min-width: 900px) { [data-theme="edo"] .d3 .auth-wrap { align-content: center; padding-top: 72px; } }
 

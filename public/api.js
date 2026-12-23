@@ -233,7 +233,7 @@ const Api = (() => {
     Tema.toggle(); hideBg(); showBg(true); authScreen(mode);
     typed.forEach(([id, v]) => { const e = document.getElementById(id); if (e && v) e.value = v; });
     document.getElementById('auth-theme').focus();
-  } }, icon('tema'), Yak.edo() ? 'Diseño clásico' : 'Diseño yakuza');
+  } }, icon('tema'), 'Cambiar tema');
 
   function authScreen(mode) {
     const isReg = mode === 'register';

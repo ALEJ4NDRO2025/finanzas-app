@@ -98,7 +98,7 @@ const FinanzasUI = (() => {
     freelance: ['M5 5h14v10H5z', 'M2.5 19h19'],
     ventas: ['M4 4h8l8 8-8 8-8-8z', 'M8.5 8.5h.01'],
     prima: ['M4 9h16v4H4z', 'M6 13v7h12v-7', 'M12 9v11', 'M12 9c-4 0-5-5-2-5 1.5 0 2 2 2 5z', 'M12 9c4 0 5-5 2-5-1.5 0-2 2-2 5z'],
-    tema: ['M12 12m-2.4 0a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0-4.8 0', 'M12 9.6C8.5 8 8.8 3.5 12 3.5S15.5 8 12 9.6', 'M14.3 11.3c.5-3.8 4.8-4.9 5.8-1.9s-2.2 5.1-5.8 1.9', 'M13.4 14c3.7.7 3.4 5.1.8 7-2.6 1.9-5-2.2-.8-7z', 'M10.6 14c1.7 3.4-1.7 6.3-4.3 4.4s.6-5.7 4.3-4.4z', 'M9.7 11.3c-2.7 2.7-6.5.6-5.5-2.4s5.5-1.4 5.5 2.4z'],
+    tema: ['M12 3.5a8.5 8.5 0 1 0 0 17c1.3 0 1.9-.8 1.9-1.7 0-1.3-1-1.5-1-2.6 0-.9.7-1.6 1.7-1.6h2.1c2.1 0 3.8-1.6 3.8-3.7 0-4.2-3.8-7.4-8.5-7.4z', 'M7.6 12.4h.01', 'M9.3 8.3h.01', 'M13.7 7.4h.01', 'M17.1 10h.01'],
     ojo: ['M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z', 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'],
     ojoNo: ['M10 5.7A9 9 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.9 3.6', 'M6.3 7.4A15 15 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4.3-1.1', 'M4 4l16 16'],
     copy: ['M9 9h10v10H9z', 'M5 15V5h10'],
@@ -354,7 +354,7 @@ const FinanzasUI = (() => {
             h('strong', { 'aria-live': 'polite' }, monthName(state.month)),
             h('button', { class: 'icon-btn', 'aria-label': 'Mes siguiente', onclick: () => go({ month: shiftMonth(state.month, 1) }) }, icon('next'))),
           state.month !== thisMonth() ? h('button', { class: 'btn-ghost btn-sm today', onclick: () => go({ month: thisMonth() }) }, 'Hoy') : null,
-          opts.onTheme ? h('button', { class: 'btn-ghost icon-btn', id: 'theme-btn', 'aria-label': 'Apariencia', title: 'Apariencia', onclick: () => openSheet('Apariencia', lookForm()) }, icon('tema')) : null,
+          opts.onTheme ? h('button', { class: 'btn-ghost icon-btn theme-btn', id: 'theme-btn', onclick: () => openSheet('Apariencia', lookForm()) }, icon('tema'), h('span', {}, 'Cambiar tema')) : null,
           opts.canInstall?.() ? h('button', { class: 'btn-ghost icon-btn', 'aria-label': 'Instalar la app', title: 'Instalar la app', onclick: opts.onInstall }, icon('install')) : null,
           opts.onLogout ? h('button', { class: 'btn-ghost icon-btn logout', 'aria-label': 'Salir', title: 'Salir', onclick: opts.onLogout }, icon('out')) : null));
     }
